@@ -1,0 +1,3401 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>VR Market — WebXR Shopping Cart Experience (A-Frame + three.js)</title>
+  <script src="https://cdn.jsdelivr.net/npm/aframe@1.7.1/dist/aframe-master.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      background: #cfd8dc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none
+    }
+
+    canvas {
+      display: block;
+      touch-action: none;
+      outline: none
+    }
+
+    a-scene {
+      position: fixed !important;
+      inset: 0
+    }
+
+    body.xr .hud,
+    body.xr #results,
+    body.xr #start {
+      display: none !important
+    }
+
+    .hud {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none
+    }
+
+    .hidden {
+      display: none !important
+    }
+
+    #xrBtns {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 30;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto
+    }
+
+    .xrbtn {
+      background: rgba(18, 28, 24, .85);
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, .85);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .3)
+    }
+
+    .xrbtn:hover,
+    .xrbtn:focus-visible {
+      background: rgba(31, 157, 58, .95);
+      outline: none
+    }
+
+    #xrHint {
+      position: fixed;
+      right: 18px;
+      bottom: 68px;
+      z-index: 6;
+      background: rgba(0, 0, 0, .55);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      pointer-events: none
+    }
+
+    /* desktop bar shown on the page while an XR session runs (visible in the emulator, invisible inside a real headset) */
+    #xrDesk {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: none;
+      gap: 8px;
+      align-items: center;
+      background: rgba(12, 22, 17, .86);
+      color: #fff;
+      padding: 8px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+      max-width: calc(100% - 24px);
+      flex-wrap: wrap;
+      justify-content: center
+    }
+
+    body.xr #xrDesk {
+      display: flex
+    }
+
+    #xrDesk .k {
+      font-weight: 600;
+      opacity: .9;
+      line-height: 1.4;
+      max-width: 520px
+    }
+
+    /* AR handheld DOM overlay */
+    #arOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      font-family: system-ui, sans-serif
+    }
+
+    body.xr-overlay #arOverlay {
+      display: block
+    }
+
+    #arStatus {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12, 22, 17, .82);
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      white-space: nowrap
+    }
+
+    #arHint {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, .92);
+      color: #14321c;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      white-space: nowrap
+    }
+
+    #arPad {
+      position: absolute;
+      left: 14px;
+      bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(3, 58px);
+      grid-template-rows: repeat(2, 58px);
+      gap: 6px;
+      pointer-events: auto
+    }
+
+    #arPad div {
+      background: rgba(255, 255, 255, .88);
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #1b67cf;
+      touch-action: none
+    }
+
+    #arPad .up {
+      grid-column: 2
+    }
+
+    #arPad .left {
+      grid-column: 1;
+      grid-row: 2
+    }
+
+    #arPad .down {
+      grid-column: 2;
+      grid-row: 2
+    }
+
+    #arPad .right {
+      grid-column: 3;
+      grid-row: 2
+    }
+
+    #arBtns {
+      position: absolute;
+      right: 14px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto
+    }
+
+    #arBtns button {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      font-size: 24px;
+      background: rgba(18, 28, 24, .8);
+      color: #fff
+    }
+
+    #topbar {
+      top: 14px;
+      left: 14px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      max-width: calc(100% - 300px)
+    }
+
+    .pill {
+      background: rgba(18, 28, 24, .75);
+      color: #fff;
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 15px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+      letter-spacing: .3px
+    }
+
+    #brand {
+      background: linear-gradient(90deg, #1f9d3a, #7cc83c)
+    }
+
+    #timer.low {
+      background: #d62828;
+      animation: pulse .8s infinite
+    }
+
+    #autoBadge {
+      background: linear-gradient(90deg, #6d28d9, #a855f7)
+    }
+
+    @keyframes pulse {
+      50% {
+        transform: scale(1.07)
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      #timer.low {
+        animation: none
+      }
+    }
+
+    #listPanel {
+      top: 14px;
+      right: 14px;
+      width: 262px;
+      pointer-events: auto;
+      cursor: default;
+      background: repeating-linear-gradient(#fffef8 0 27px, #a9c5ec 27px 28px);
+      background-position: 0 46px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .28), inset 30px 0 0 -28px #f28b8b;
+      padding: 12px 14px 12px 38px;
+      border-radius: 5px;
+      transform: rotate(1.2deg);
+      transition: transform .25s, opacity .25s
+    }
+
+    #listPanel.closed {
+      transform: translateX(120%) rotate(8deg);
+      opacity: 0;
+      pointer-events: none
+    }
+
+    #listPanel h2 {
+      font-family: Impact, "Arial Black", sans-serif;
+      color: #e3262b;
+      font-size: 29px;
+      line-height: 34px;
+      letter-spacing: 1px;
+      margin-bottom: 2px
+    }
+
+    #listItems li {
+      list-style: none;
+      font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive;
+      color: #1638b8;
+      font-size: 18px;
+      line-height: 28px;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0 4px;
+      margin-left: -4px
+    }
+
+    #listItems li:hover {
+      background: rgba(34, 197, 94, .15)
+    }
+
+    #listItems li.done {
+      color: #6b9a74;
+      text-decoration: line-through
+    }
+
+    #listItems li.loc {
+      background: rgba(34, 197, 94, .25)
+    }
+
+    #listPanel .meta {
+      font-size: 12px;
+      color: #333;
+      text-align: center;
+      font-weight: 700;
+      margin-top: 2px
+    }
+
+    #listPanel .money {
+      font-family: "Comic Sans MS", cursive;
+      color: #14a03c;
+      font-weight: 800;
+      text-align: center;
+      font-size: 17px;
+      line-height: 28px
+    }
+
+    #listPanel .tl {
+      font-family: "Comic Sans MS", cursive;
+      color: #e3262b;
+      text-align: center;
+      font-size: 14px;
+      line-height: 26px;
+      letter-spacing: 1px
+    }
+
+    #listPanel .hint {
+      font-size: 11px;
+      color: #777;
+      text-align: center
+    }
+
+    #teleMenu {
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto
+    }
+
+    .tbtn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #6fc0ff, #1b67cf);
+      border: 2px solid #fff;
+      font-size: 22px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+      transition: transform .15s
+    }
+
+    .tbtn:hover {
+      transform: scale(1.12)
+    }
+
+    .tbtn span {
+      position: absolute;
+      left: 56px;
+      white-space: nowrap;
+      background: rgba(27, 103, 207, .92);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      opacity: 0;
+      transition: .15s;
+      pointer-events: none
+    }
+
+    .tbtn:hover span {
+      opacity: 1
+    }
+
+    #cartHud {
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto
+    }
+
+    .stat {
+      font-weight: 900;
+      font-size: 21px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, .6), 0 0 2px #000;
+      white-space: nowrap
+    }
+
+    .stat.items {
+      color: #7fc4ff
+    }
+
+    .stat.total {
+      color: #ff5a5a
+    }
+
+    .stat b {
+      color: #fff
+    }
+
+    .stat.total b.over {
+      color: #ff3b3b
+    }
+
+    .rbtn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      display: grid;
+      place-items: center;
+      font-size: 25px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+      transition: transform .15s;
+      position: relative
+    }
+
+    .rbtn:hover {
+      transform: scale(1.1)
+    }
+
+    .rbtn.on {
+      box-shadow: 0 0 0 4px #c084fc, 0 6px 16px rgba(0, 0, 0, .35)
+    }
+
+    .yellow {
+      background: radial-gradient(circle at 35% 30%, #ffd968, #f29d0b)
+    }
+
+    .blue {
+      background: radial-gradient(circle at 35% 30%, #62aaff, #1248c0)
+    }
+
+    .green {
+      background: radial-gradient(circle at 35% 30%, #b6ea6c, #4a9a19)
+    }
+
+    .purple {
+      background: radial-gradient(circle at 35% 30%, #c79bff, #6d28d9)
+    }
+
+    #tip {
+      background: rgba(255, 255, 255, .96);
+      color: #14321c;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+      border: 2px solid #2fb24a;
+      transform: translate(16px, 16px);
+      opacity: 0;
+      transition: opacity .12s;
+      white-space: nowrap
+    }
+
+    #tip small {
+      display: block;
+      font-weight: 600;
+      color: #4a6a52;
+      font-size: 11px
+    }
+
+    #toast {
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      background: rgba(20, 30, 25, .88);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 15px;
+      opacity: 0;
+      transition: opacity .25s, top .25s;
+      text-align: center
+    }
+
+    #toast.show {
+      opacity: 1;
+      top: 84px
+    }
+
+    #toast.good {
+      background: rgba(22, 140, 60, .95)
+    }
+
+    #toast.bad {
+      background: rgba(200, 40, 40, .95)
+    }
+
+    #help {
+      left: 14px;
+      bottom: 14px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(0, 0, 0, .45);
+      padding: 6px 10px;
+      border-radius: 8px;
+      max-width: 260px;
+      line-height: 1.5
+    }
+
+    #dpad {
+      left: 14px;
+      bottom: 60px;
+      display: none;
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(2, 54px);
+      gap: 6px;
+      pointer-events: auto
+    }
+
+    #dpad div {
+      background: rgba(255, 255, 255, .85);
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: #1b67cf;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, .25)
+    }
+
+    #dpad .up {
+      grid-column: 2
+    }
+
+    #dpad .left {
+      grid-column: 1;
+      grid-row: 2
+    }
+
+    #dpad .down {
+      grid-column: 2;
+      grid-row: 2
+    }
+
+    #dpad .right {
+      grid-column: 3;
+      grid-row: 2
+    }
+
+    #fade {
+      position: fixed;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 8;
+      transition: opacity .22s
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      z-index: 20;
+      background: radial-gradient(ellipse at center, rgba(10, 30, 15, .25), rgba(10, 20, 15, .65));
+      padding: 16px
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 28px 32px;
+      max-width: 540px;
+      width: 100%;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .4);
+      text-align: center;
+      max-height: 92vh;
+      overflow: auto
+    }
+
+    .card h1 {
+      font-family: Impact, "Arial Black", sans-serif;
+      font-size: 44px;
+      letter-spacing: 1px;
+      color: #1f9d3a;
+      line-height: 1
+    }
+
+    .card h1 span {
+      color: #e3262b
+    }
+
+    .card .sub {
+      font-weight: 700;
+      color: #555;
+      margin: 6px 0 16px
+    }
+
+    .card p {
+      color: #333;
+      line-height: 1.5;
+      margin-bottom: 14px
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 12px;
+      align-items: center;
+      text-align: left;
+      font-size: 14px;
+      color: #333;
+      background: #f3f7f4;
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 18px
+    }
+
+    .keys b {
+      background: #fff;
+      border: 1px solid #cfd8d2;
+      border-bottom-width: 3px;
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-size: 12px;
+      white-space: nowrap;
+      justify-self: start;
+      align-self: center;
+    }
+
+    .btns {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap
+    }
+
+    .btn {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 22px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(180deg, #34c759, #1f9d3a);
+      box-shadow: 0 6px 0 #167a2c;
+      transition: transform .1s
+    }
+
+    .btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #167a2c
+    }
+
+    .btn.alt {
+      background: linear-gradient(180deg, #a66bff, #6d28d9);
+      box-shadow: 0 6px 0 #4c1d95
+    }
+
+    .btn:focus-visible {
+      outline: 3px solid #1b67cf;
+      outline-offset: 3px
+    }
+
+    .stars {
+      font-size: 46px;
+      letter-spacing: 6px;
+      margin: 6px 0
+    }
+
+    .receipt {
+      font-family: "Courier New", monospace;
+      text-align: left;
+      background: #fffdf3;
+      border: 1px dashed #bbb;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin: 12px 0 18px;
+      font-size: 14px;
+      color: #222
+    }
+
+    .receipt .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px
+    }
+
+    .receipt .tot {
+      border-top: 1px dashed #999;
+      margin-top: 6px;
+      padding-top: 6px;
+      font-weight: 800
+    }
+
+    .receipt .miss {
+      color: #c22
+    }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #e9f3ea;
+      z-index: 30;
+      font-weight: 800;
+      color: #1f9d3a;
+      font-size: 20px
+    }
+
+    @media (max-width:760px) {
+      #listPanel {
+        width: 200px;
+        padding: 8px 10px 8px 30px
+      }
+
+      #listPanel h2 {
+        font-size: 22px;
+        line-height: 28px
+      }
+
+      #listItems li {
+        font-size: 15px;
+        line-height: 24px
+      }
+
+      #topbar {
+        max-width: calc(100% - 220px)
+      }
+
+      .pill {
+        font-size: 12px;
+        padding: 6px 10px
+      }
+
+      .tbtn {
+        width: 40px;
+        height: 40px;
+        font-size: 18px
+      }
+
+      .rbtn {
+        width: 48px;
+        height: 48px;
+        font-size: 21px
+      }
+
+      .stat {
+        font-size: 15px
+      }
+
+      #help {
+        display: none
+      }
+
+      #cartHud {
+        gap: 7px
+      }
+
+      .card h1 {
+        font-size: 34px
+      }
+    }
+
+    @media (max-height:640px) {
+      .tbtn {
+        width: 36px;
+        height: 36px;
+        font-size: 16px
+      }
+
+      #teleMenu {
+        gap: 5px
+      }
+
+      #listPanel h2 {
+        font-size: 22px;
+        line-height: 28px
+      }
+
+      #listItems li {
+        font-size: 15px;
+        line-height: 24px
+      }
+    }
+
+    @media (pointer:coarse) {
+      #dpad {
+        display: grid
+      }
+
+      #help {
+        display: none
+      }
+
+      #teleMenu {
+        top: 40%
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="loading">🛒 Stocking the shelves…</div>
+
+  <div id="topbar" class="hud">
+    <div class="pill" id="brand">🛒 VR MARKET</div>
+    <div class="pill" id="timer">⏱ 3:00</div>
+    <div class="pill hidden" id="autoBadge">🤖 AUTOPILOT · press any key to drive</div>
+  </div>
+
+  <div id="listPanel" class="hud">
+    <h2>SHOPPING LIST</h2>
+    <ol id="listItems"></ol>
+    <div class="meta">People: 1</div>
+    <div class="money">Money limit: $<span id="budget">30.00</span></div>
+    <div class="tl">TIME LIMIT: 3 MIN.</div>
+    <div class="hint">tap an item to show where it is</div>
+  </div>
+
+  <div id="teleMenu" class="hud"></div>
+
+  <div id="cartHud" class="hud">
+    <div class="stat items">Items: <b id="itemCount">0/6</b></div>
+    <div class="rbtn yellow" id="btnList" title="Shopping list (L)">📋</div>
+    <div class="rbtn green" id="btnUndo" title="Put back last item (Z)">↩️</div>
+    <div class="rbtn purple" id="btnAuto" title="Autopilot (P)">🤖</div>
+    <div class="rbtn blue" id="btnCheck" title="Go to checkout (C)">✔️</div>
+    <div class="stat total">Total: <b id="total">$0.00</b></div>
+  </div>
+
+  <div id="tip" class="hud"></div>
+  <div id="toast" class="hud"></div>
+  <div id="help" class="hud">W/S or ↑/↓ push the cart · A/D turn · drag to look around · click a product to put it in
+    your cart</div>
+  <div id="xrHint" class="hud hidden">🥽 VR / AR buttons ↘</div>
+  <div id="xrBtns" class="hud"><button type="button" class="xrbtn hidden" id="btnVR" title="Enter VR">🥽
+      VR</button><button type="button" class="xrbtn hidden" id="btnAR" title="Enter AR">📱 AR</button></div>
+  <div id="dpad" class="hud">
+    <div class="up" data-k="up">▲</div>
+    <div class="left" data-k="left">◀</div>
+    <div class="down" data-k="down">▼</div>
+    <div class="right" data-k="right">▶</div>
+  </div>
+  <div id="fade"></div>
+
+  <!-- shown on the desktop page during an XR session (handy with built-in IWER or the Chrome extension) -->
+  <div id="xrDesk">
+    <button type="button" class="xrbtn" id="deskExit">Exit XR</button>
+    <button type="button" class="xrbtn" id="deskMenu">Menu</button>
+    <button type="button" class="xrbtn" id="deskRecenter">Recenter</button>
+    <button type="button" class="xrbtn" id="deskComfort">Comfort: off</button>
+    <button type="button" class="xrbtn" id="deskView">Reset view</button>
+    <button type="button" class="xrbtn hidden" id="deskInput">🖐 Hands</button>
+    <span class="k">Controllers/Hands: left stick looks and aims, right stick walks, pinch or trigger grabs. Keyboard: W/S push, A/D turn, drag or R/F
+      to look, click a product or button, Q menu, H hands/sticks, V recenter, K comfort, Esc exit.</span>
+  </div>
+
+  <!-- DOM overlay for handheld (phone) AR sessions -->
+  <div id="arOverlay">
+    <div id="arStatus">⏱ 3:00</div>
+    <div id="arHint">Tap a product to put it in your cart</div>
+    <div id="arPad">
+      <div class="up" data-k="up">▲</div>
+      <div class="left" data-k="left">◀</div>
+      <div class="down" data-k="down">▼</div>
+      <div class="right" data-k="right">▶</div>
+    </div>
+    <div id="arBtns">
+      <button type="button" data-a="undo" aria-label="Put back last item">↩️</button>
+      <button type="button" data-a="auto" aria-label="Autopilot">🤖</button>
+      <button type="button" data-a="check" aria-label="Go to checkout">✔️</button>
+      <button type="button" data-a="exit" aria-label="Exit AR">✖</button>
+    </div>
+  </div>
+
+  <div id="start" class="screen">
+    <div class="card">
+      <h1>VR <span>MARKET</span></h1>
+      <div class="sub">WebXR supermarket · desktop · VR · AR</div>
+      <p>Push your cart through the store, grab everything on your <b>shopping list</b>, stay under the <b>money
+          limit</b> and reach the <b>checkout</b> before the timer runs out.</p>
+      <div class="keys">
+        <b>W / S · ↑ / ↓</b><span>Push / pull the cart</span>
+        <b>A / D · ← / →</b><span>Turn the cart</span>
+        <b>Drag mouse</b><span>Look around</span>
+        <b>Click product</b><span>Grab it (get within reach)</span>
+        <b>Blue buttons</b><span>Teleport to a section</span>
+        <b>🤖 / P</b><span>Autopilot shops the list for you</span>
+        <b>🥽 VR</b><span>Left stick looks around and aims the lasers · right stick pushes and turns the cart · trigger
+          grabs or presses (or touch a button) · Y or ☰ opens the menu · grip puts back · A/X autopilot · B checkout ·
+          left stick click resets the view · right stick click recenters the cart</span>
+        <b>📱 AR</b><span>The store is placed life-size in your room (walls and floor hidden)</span>
+      </div>
+      <div class="btns">
+        <button class="btn" id="btnStart">🛒 Start shopping</button>
+        <button class="btn alt" id="btnDemo">🤖 Watch autopilot demo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="results" class="screen hidden">
+    <div class="card" id="resultsCard"></div>
+  </div>
+
+  <a-scene id="scene" renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.08"
+    light="defaultLightsEnabled: false" loading-screen="enabled: false" xr-mode-ui="enabled: false"
+    webxr="referenceSpaceType: local-floor; requiredFeatures: ; optionalFeatures: local-floor, bounded-floor, hand-tracking"
+    device-orientation-permission-ui="enabled: false">
+    <a-entity id="rig">
+      <a-entity id="xrPitchPivot" position="0 1.6 0">
+        <a-entity id="xrHeadOffset" position="0 -1.6 0">
+          <a-entity id="cam" camera="near: 0.05; far: 200; fov: 70" position="0 1.6 0.3"
+            look-controls="pointerLockEnabled: false; magicWindowTrackingEnabled: false"></a-entity>
+          <!-- laser-controls only provide controller models here; pointing / selection is done from the WebXR target-ray in code -->
+          <a-entity id="handL" laser-controls="hand: left"
+            raycaster="objects: .xr-none; far: 4.3; showLine: false; enabled: false"></a-entity>
+          <a-entity id="handR" laser-controls="hand: right"
+            raycaster="objects: .xr-none; far: 4.3; showLine: false; enabled: false"></a-entity>
+          <a-entity id="handTL" hand-tracking-controls="hand: left; modelColor: #e8b796"></a-entity>
+          <a-entity id="handTR" hand-tracking-controls="hand: right; modelColor: #e8b796"></a-entity>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+
+  <script type="module">
+    /* ============================================================
+       VR MARKET — A-Frame + three.js + WebXR
+       A-Frame hosts the WebXR session, camera, controllers and render loop.
+       The whole store is generated procedurally with A-Frame's bundled three.js.
+       ============================================================ */
+    const sceneEl = document.querySelector('a-scene');
+    await new Promise(r => sceneEl.hasLoaded ? r() : sceneEl.addEventListener('loaded', r, { once: true }));
+    const THREE = AFRAME.THREE;
+
+    const $ = s => document.querySelector(s);
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const clamp = THREE.MathUtils.clamp;
+    const TAU = Math.PI * 2;
+    function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
+    const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const isCoarse = matchMedia('(pointer:coarse)').matches;
+
+    const renderer = sceneEl.renderer;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = sceneEl.object3D;
+    const SKY = new THREE.Color(0xdde7ec);
+    scene.background = SKY;
+
+    /* simple geometry merge (position/normal) for the wire cart */
+    function mergeGeos(geos) {
+      let n = 0; const pos = [], nor = [], idx = [];
+      for (const g of geos) {
+        const p = g.attributes.position, nm = g.attributes.normal;
+        for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(nm.getX(i), nm.getY(i), nm.getZ(i)); }
+        if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + n);
+        else for (let i = 0; i < p.count; i++) idx.push(i + n);
+        n += p.count;
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      out.setIndex(idx); return out;
+    }
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xc9bfae, 1.35));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.55);
+    sun.position.set(9, 26, 11);
+    sun.castShadow = true;
+    const DESK_SHADOW = isCoarse ? 1024 : 2048;
+    sun.shadow.mapSize.set(DESK_SHADOW, DESK_SHADOW);
+    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 24, bottom: -24, near: 1, far: 70 });
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+    scene.add(sun);
+    function setShadowRes(n) {
+      if (sun.shadow.mapSize.x === n) return;
+      sun.shadow.mapSize.set(n, n);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+
+    /* walls / floor / ceiling live in groups we can hide for AR passthrough */
+    const shell = new THREE.Group(); scene.add(shell);
+    const arFloor = new THREE.Mesh(new THREE.PlaneGeometry(40, 31), new THREE.ShadowMaterial({ opacity: .28 }));
+    arFloor.rotation.x = -Math.PI / 2; arFloor.position.y = .002; arFloor.receiveShadow = true; arFloor.visible = false; scene.add(arFloor);
+
+    /* materials / helpers */
+    const matCache = {};
+    function M(color, opts = {}) {
+      const key = color + '|' + JSON.stringify(opts);
+      if (!matCache[key]) matCache[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...opts });
+      return matCache[key];
+    }
+    function put(parent, m, x = 0, y = 0, z = 0, cast = true) {
+      m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; (parent || scene).add(m); return m;
+    }
+    function box(w, h, d, color, x, y, z, parent, opts) {
+      return put(parent, new THREE.Mesh(new THREE.BoxGeometry(w, h, d), color && color.isMaterial ? color : M(color, opts)), x, y, z);
+    }
+    function cylM(rt, rb, h, color, seg = 16, opts) { return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), color && color.isMaterial ? color : M(color, opts)); }
+    function sphM(r, color, opts, seg = 18) { return new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(8, seg * .66 | 0)), color && color.isMaterial ? color : M(color, opts)); }
+
+    function canvasTex(w, h, draw) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); draw(g, w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.canvas = c; return t;
+    }
+    function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    function fitFont(g, text, maxW, size, tmpl) { let s = size; g.font = tmpl.replace('#', s); while (g.measureText(text).width > maxW && s > 8) { s -= 2; g.font = tmpl.replace('#', s); } return s; }
+
+    const texCache = {};
+    function labelTex(id, bg, t1, t2 = '', fg = '#fff', acc = '#ffd23f', t2c = '#3b1d00', w = 256, h = 320) {
+      if (texCache[id]) return texCache[id];
+      return texCache[id] = canvasTex(w, h, g => {
+        g.fillStyle = bg; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, h * .07, w, h * .05);
+        g.fillStyle = acc; g.beginPath(); g.ellipse(w / 2, h * .68, w * .47, h * .19, -.22, 0, TAU); g.fill();
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        const fs = fitFont(g, t1, w * .88, Math.round(w * .25), '900 #px "Arial Black", Impact, sans-serif');
+        g.lineWidth = fs * .14; g.strokeStyle = 'rgba(0,0,0,.35)'; g.strokeText(t1, w / 2, h * .36);
+        g.fillStyle = fg; g.fillText(t1, w / 2, h * .36);
+        if (t2) { fitFont(g, t2, w * .8, Math.round(w * .14), 'bold italic #px Georgia, serif'); g.fillStyle = t2c; g.fillText(t2, w / 2, h * .68); }
+      });
+    }
+    function labeledBox(w, h, d, bg, tex, topToo = false) {
+      const side = M(bg, { roughness: .45 });
+      const lab = new THREE.MeshStandardMaterial({ map: tex, roughness: .45 });
+      const mats = [side, side, topToo ? lab : side, side, lab, lab];
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); m.position.y = h / 2; m.castShadow = true; m.receiveShadow = true; return m;
+    }
+    function bandTex(id, bg, text, fg = '#fff') {
+      if (texCache[id]) return texCache[id];
+      return texCache[id] = canvasTex(256, 64, g => {
+        g.fillStyle = bg; g.fillRect(0, 0, 256, 64); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = '900 30px "Arial Black", Impact, sans-serif'; g.fillText(text, 64, 34); g.fillText(text, 192, 34);
+      });
+    }
+
+    /* ============================================================
+       Shared textures
+       ============================================================ */
+    const floorTex = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#eef1f3'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${120 + Math.random() * 80 | 0},${130 + Math.random() * 70 | 0},150,${Math.random() * .07})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2); }
+      g.strokeStyle = '#c6cdd3'; g.lineWidth = 6; g.strokeRect(0, 0, w, h);
+    });
+    floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(40 / 1.25, 31 / 1.25);
+
+    const wmTex = canvasTex(256, 128, (g, w, h) => {
+      g.fillStyle = '#4a9a37'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 12; i++) {
+        const x = i * w / 12; g.fillStyle = '#1d5a1c'; g.beginPath();
+        for (let y = 0; y <= h; y += 8) g.lineTo(x + Math.sin(y * .18 + i) * 4, y);
+        for (let y = h; y >= 0; y -= 8) g.lineTo(x + 9 + Math.sin(y * .18 + i * 2) * 4, y);
+        g.fill();
+      }
+    });
+    const melonTex = canvasTex(256, 128, (g, w, h) => {
+      g.fillStyle = '#f2a13a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 10; i++) { g.fillStyle = '#f9d27a'; g.fillRect(i * w / 10, 0, 6, h); }
+    });
+    const pineTex = canvasTex(128, 128, (g, w, h) => {
+      g.fillStyle = '#d08a22'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a4a10'; g.lineWidth = 3;
+      for (let i = -8; i < 16; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + h, h); g.stroke(); g.beginPath(); g.moveTo(i * 16, h); g.lineTo(i * 16 + h, 0); g.stroke(); }
+    });
+    const wmMat = new THREE.MeshStandardMaterial({ map: wmTex, roughness: .35 });
+    const melonMat = new THREE.MeshStandardMaterial({ map: melonTex, roughness: .6 });
+    const pineMat = new THREE.MeshStandardMaterial({ map: pineTex, roughness: .7, flatShading: true });
+
+    /* ============================================================
+       Instanced decor system
+       ============================================================ */
+    const IREG = {
+      box: { geo: new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0) },
+      cyl: { geo: new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, .5, 0) },
+      sph: { geo: new THREE.SphereGeometry(1, 12, 9) },
+      ico: { geo: new THREE.IcosahedronGeometry(1, 0), mat: new THREE.MeshStandardMaterial({ roughness: .7, flatShading: true }) },
+      cone: { geo: new THREE.ConeGeometry(1, 1, 8) },
+      wm: { geo: new THREE.SphereGeometry(1, 16, 12), mat: wmMat, white: true },
+      melon: { geo: new THREE.SphereGeometry(1, 14, 10), mat: melonMat, white: true },
+    };
+    const INST = {};
+    function addI(type, x, y, z, sx, sy, sz, color, ry = 0, rx = 0, rz = 0) {
+      if (!free(x, y, z)) return;
+      (INST[type] ||= []).push({ x, y, z, sx, sy, sz, color, ry, rx, rz });
+    }
+    const _o = new THREE.Object3D(), _c = new THREE.Color();
+    function buildInstances() {
+      for (const type in INST) {
+        const arr = INST[type], reg = IREG[type];
+        const im = new THREE.InstancedMesh(reg.geo, reg.mat || new THREE.MeshStandardMaterial({ roughness: .5 }), arr.length);
+        arr.forEach((d, i) => {
+          _o.position.set(d.x, d.y, d.z); _o.rotation.set(d.rx, d.ry, d.rz); _o.scale.set(d.sx, d.sy, d.sz); _o.updateMatrix();
+          im.setMatrixAt(i, _o.matrix); im.setColorAt(i, _c.set(reg.white ? 0xffffff : d.color));
+        });
+        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.frustumCulled = false; im.receiveShadow = true; scene.add(im);
+      }
+    }
+    /* reserved volumes (where pickable products sit) so decor doesn't overlap */
+    const RES = [];
+    function free(x, y, z) { for (const r of RES) if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1 && z > r.z0 && z < r.z1) return false; return true; }
+
+    const obstacles = [];
+    function obst(x0, x1, z0, z1, h = 2.3) { obstacles.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, h }); }
+    const decorJobs = [];
+    const PAL = ['#e63946', '#f4a261', '#2a9d8f', '#e9c46a', '#264653', '#8ab17d', '#6a4c93', '#1982c4', '#ff595e', '#ffca3a', '#8ac926', '#ff924c', '#c77dff', '#4cc9f0', '#f72585', '#ffffff', '#3a86ff'];
+
+    /* ============================================================
+       Store shell
+       ============================================================ */
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 31), new THREE.MeshStandardMaterial({ map: floorTex, roughness: .35, metalness: .05 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; shell.add(floor);
+
+    function wallTex(base, band, text, w = 2048, h = 266) {
+      return canvasTex(w, h, g => {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        g.fillStyle = band; g.fillRect(0, 0, w, h * .26);
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.textBaseline = 'middle'; g.font = '900 40px "Arial Black", Impact, sans-serif';
+        const tw = g.measureText(text + '   •   ').width; for (let x = 20; x < w; x += tw) g.fillText(text + '   •   ', x, h * .13);
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h * .26, w, 3);
+        g.fillStyle = '#6d6a64'; g.fillRect(0, h - 8, w, 8);
+      });
+    }
+    function wall(w, h, tex, x, z, ry) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .9 }));
+      m.position.set(x, h / 2, z); m.rotation.y = ry; m.receiveShadow = true; shell.add(m); return m;
+    }
+    const WH = 5.2;
+    wall(40, WH, wallTex('#f6d98a', '#5cb85c', 'FRESH MARKET'), 0, -15.5, 0);
+    wall(31, WH, wallTex('#d9eecd', '#2f8fd8', 'ICE COLD DRINKS', 1600, 266), -20, 0, Math.PI / 2);
+    wall(31, WH, wallTex('#f5ecd3', '#5cb85c', 'FARM FRESH PRODUCE', 1600, 266), 20, 0, -Math.PI / 2);
+    wall(40, WH, wallTex('#e7eef0', '#e3262b', 'THANK YOU FOR SHOPPING WITH US'), 0, 15.5, Math.PI);
+
+    /* front doors + windows */
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0xfff0b0, emissiveIntensity: .9 });
+    box(3.4, 2.8, .1, doorMat, 0, 1.4, 15.45, shell);
+    box(.08, 2.8, .14, 0xaab3ba, 0, 1.4, 15.4, shell, { metalness: .6, roughness: .3 });
+    box(3.7, .14, .16, 0xaab3ba, 0, 2.85, 15.4, shell, { metalness: .6, roughness: .3 });
+    box(.6, .18, .08, 0xff2a2a, 0, 3.15, 15.38, shell, { emissive: 0xff2020, emissiveIntensity: 1.2 });
+    for (const x of [-12, -7, 7]) box(3.6, 1.6, .06, 0xd9f0ff, x, 1.9, 15.47, shell, { emissive: 0xbfe6ff, emissiveIntensity: .5 });
+
+    /* ceiling (hidden from the outside intro camera) */
+    const ceiling = new THREE.Group(); scene.add(ceiling);
+    const hangers = new THREE.Group(); scene.add(hangers);
+    {
+      const c = new THREE.Mesh(new THREE.PlaneGeometry(40, 31), M(0xf0f0ee, { roughness: 1 }));
+      c.rotation.x = Math.PI / 2; c.position.y = WH; ceiling.add(c);
+      const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.4 });
+      for (let x = -15; x <= 15; x += 6) for (let z = -12; z <= 12; z += 4) put(ceiling, new THREE.Mesh(new THREE.BoxGeometry(2.4, .05, .32), lampMat), x, WH - .03, z, false);
+      const duct = M(0xdfe3e6, { metalness: .6, roughness: .35 });
+      for (const z of [-6, 6]) { const d = put(ceiling, cylM(.32, .32, 38, duct, 16), 0, 4.55, z, false); d.rotation.z = Math.PI / 2; }
+      for (let x = -16; x <= 16; x += 8) for (const z of [-6, 6]) put(ceiling, cylM(.36, .36, .12, duct), x, 4.55, z, false).rotation.z = Math.PI / 2;
+    }
+
+    /* signs */
+    function signTex(text, bg, fg = '#fff', w = 512, h = 170, font = 'bold #px Georgia, "Times New Roman", serif') {
+      return canvasTex(w, h, g => {
+        g.fillStyle = '#ffffff'; rrect(g, 0, 0, w, h, 26); g.fill();
+        g.fillStyle = bg; rrect(g, 12, 12, w - 24, h - 24, 18); g.fill();
+        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        fitFont(g, text, w * .85, Math.round(h * .55), font); g.fillText(text, w / 2, h / 2 + 4);
+      });
+    }
+    function signBoard(text, bg, w, h, font) {
+      const tex = signTex(text, bg, '#fff', 512, Math.round(512 * h / w), font);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .5 }); const side = M(0xffffff);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), [side, side, side, side, mat, mat]); m.castShadow = true; return m;
+    }
+    function postSign(text, bg, x, z, ry, y = 2.05, w = 1.7, h = .62) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+      put(g, cylM(.03, .03, y, 0xf0f0f0, 8), 0, y / 2 + .3, 0);
+      put(g, signBoard(text, bg, w, h), 0, y + .3, 0);
+    }
+    function hangSign(text, bg, x, z, ry = 0, w = 2.6) {
+      const g = new THREE.Group(); g.position.set(x, 3.45, z); g.rotation.y = ry; hangers.add(g);
+      put(g, signBoard(text, bg, w, .55, '900 #px "Arial Black", Impact, sans-serif'), 0, 0, 0, false);
+      for (const s of [-1, 1]) put(g, cylM(.008, .008, 1.5, 0x666666, 4), s * w * .38, 1.0, 0, false);
+    }
+
+    /* ============================================================
+       Fixtures
+       ============================================================ */
+    const GON_Z0 = -10, GON_Z1 = 1.5;
+    const LV = [.17, .57, .97, 1.37];
+    function gondola(x) {
+      const z0 = GON_Z0, z1 = GON_Z1, L = z1 - z0, cz = (z0 + z1) / 2;
+      const g = new THREE.Group(); g.position.set(x, 0, cz); scene.add(g);
+      box(1.2, .14, L, 0x8f8aa8, 0, .07, 0, g);
+      box(.08, 1.95, L, 0xe9e7f3, 0, .975, 0, g);
+      LV.forEach(y => { box(1.2, .035, L, 0xfafafa, 0, y - .018, 0, g); for (const s of [-1, 1]) box(.02, .05, L, 0xf6d84a, s * .6, y - .02, 0, g); });
+      for (const s of [-1, 1]) box(1.26, 2.1, .07, 0xa9a2d8, 0, 1.05, s * (L / 2 + .035), g);
+      box(1.0, .22, L + .1, 0x7b72c9, 0, 2.06, 0, g);
+      obst(x - .64, x + .64, z0 - .08, z1 + .08);
+      decorJobs.push(() => { fillGondolaFace(x, -1); fillGondolaFace(x, 1); });
+    }
+    function fillGondolaFace(gx, side) {
+      LV.forEach(ly => {
+        let z = GON_Z0 + .1;
+        while (z < GON_Z1 - .12) {
+          const end = Math.min(GON_Z1 - .1, z + rand(.8, 1.6));
+          const type = pick(['box', 'box', 'bottle', 'can', 'jar', 'box']);
+          const col = pick(PAL), col2 = pick(PAL), hh = rand(.24, .34);
+          while (z < end) {
+            if (type === 'box') {
+              const w = .2; const x = gx + side * .36;
+              addI('box', x, ly, z + w / 2, .22, hh, .18, col);
+              addI('box', gx + side * .474, ly + hh * .35, z + w / 2, .006, hh * .3, .14, col2);
+              z += w + .02;
+            } else if (type === 'bottle') {
+              for (const dx of [.24, .44]) { addI('cyl', gx + side * dx, ly, z + .05, .042, .24, .042, col); addI('cyl', gx + side * dx, ly + .24, z + .05, .018, .05, .018, col2); }
+              z += .1;
+            } else if (type === 'can') {
+              for (const dx of [.25, .45]) for (const k of [0, 1]) addI('cyl', gx + side * dx, ly + k * .115, z + .052, .048, .11, .048, k ? col2 : col);
+              z += .105;
+            } else {
+              for (const dx of [.25, .45]) { addI('cyl', gx + side * dx, ly, z + .06, .052, .13, .052, col); addI('cyl', gx + side * dx, ly + .13, z + .06, .055, .03, .055, col2); }
+              z += .12;
+            }
+          }
+        }
+      });
+    }
+
+    function fridge(cx, cz, kind) {
+      const d = .85, w = 1.4, h = 2.25;
+      const g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+      const red = M(0xd8383a, { roughness: .4 });
+      box(d, .3, w, 0x2a2a2a, 0, .15, 0, g);
+      box(.04, h, w, red, -d / 2 + .02, h / 2, 0, g);
+      box(d, .14, w, red, 0, h - .07, 0, g);
+      for (const s of [-1, 1]) box(d, h, .06, red, 0, h / 2, s * (w / 2 - .03), g);
+      box(.02, h - .5, w - .14, 0xeaf6ff, -d / 2 + .06, 1.25, 0, g, { emissive: 0xcfe9ff, emissiveIntensity: .7 });
+      [.35, .75, 1.15, 1.55].forEach(y => box(d - .14, .02, w - .14, 0xf4f4f4, -.02, y, 0, g));
+      box(.03, .06, w - .1, 0xffffff, d / 2, h - .2, 0, g, { emissive: 0xffffff, emissiveIntensity: 1 });
+      const glass = new THREE.MeshStandardMaterial({ color: 0xd8efff, transparent: true, opacity: .16, roughness: .05, metalness: .2, depthWrite: false });
+      const gm = new THREE.Mesh(new THREE.BoxGeometry(.02, h - .46, w - .1), glass); gm.position.set(d / 2 - .01, .3 + (h - .46) / 2, 0); g.add(gm);
+      box(.03, h - .44, .04, 0x9aa3aa, d / 2, .3 + (h - .44) / 2, 0, g, { metalness: .6 });
+      for (const s of [-1, 1]) box(.04, .5, .03, 0xcfd5da, d / 2 + .02, 1.25, s * .1, g, { metalness: .7, roughness: .25 });
+      obst(cx - d / 2, cx + d / 2 + .05, cz - w / 2, cz + w / 2);
+      const cols = { water: ['#7cc6ff', '#b9e3ff', '#3fa9f5'], soda: ['#d62828', '#1d3557', '#2a9d8f', '#f77f00'], juice: ['#ff9f1c', '#ffbf69', '#e63946'], tea: ['#2e9e4f', '#8ac926', '#ffffff'] }[kind];
+      decorJobs.push(() => {
+        [.35, .75, 1.15, 1.55].forEach(y => {
+          for (let z = -w / 2 + .1; z < w / 2 - .08; z += .1) for (const dx of [-.24, -.04, .16]) {
+            const c = pick(cols); addI('cyl', cx + dx, y + .01, cz + z, .038, .25, .038, c); addI('cyl', cx + dx, y + .26, cz + z, .016, .04, .016, '#ffffff');
+          }
+        });
+        for (let z = -w / 2 + .1; z < w / 2 - .08; z += .1) for (const dx of [-.24, -.04, .16]) addI('cyl', cx + dx, .31, cz + z, .04, .02, .04, '#cccccc');
+      });
+    }
+
+    function dairyUnit(x0, x1) {
+      const L = x1 - x0, cx = (x0 + x1) / 2;
+      const g = new THREE.Group(); g.position.set(cx, 0, 0); scene.add(g);
+      const teal = M(0x1f5e5a, { roughness: .45 });
+      box(L, .42, .9, teal, 0, .21, -15.05, g);
+      box(L, .14, .02, 0xb3262b, 0, .2, -14.59, g);
+      box(L, 2.25, .05, 0x2d706b, 0, 1.12, -15.47, g);
+      box(L, .16, .9, teal, 0, 2.2, -15.05, g);
+      box(L, .03, .04, 0xffffff, 0, 2.11, -14.65, g, { emissive: 0xffffff, emissiveIntensity: 1 });
+      [.42, .82, 1.22, 1.62].forEach(y => { box(L, .025, .66, 0xf2f2f2, 0, y, -15.13, g); box(L, .05, .015, 0xf6d84a, 0, y - .02, -14.8, g); });
+      for (const s of [-1, 1]) box(.06, 2.3, .95, teal, s * L / 2, 1.15, -15.03, g);
+      obst(x0, x1, -15.5, -14.58);
+      decorJobs.push(() => {
+        [.42, .82, 1.22, 1.62].forEach((y, li) => {
+          let x = x0 + .1;
+          while (x < x1 - .1) {
+            const end = Math.min(x1 - .1, x + rand(.8, 1.5));
+            const kind = pick(['milk', 'milk', 'butter', 'yog', 'milk']);
+            const top = pick(['#1f5fbf', '#2a9d8f', '#e63973', '#8a5a2b', '#ffb703']);
+            while (x < end) {
+              for (const z of [-15.35, -15.2, -15.05]) {
+                if (kind === 'milk') { addI('box', x, y + .013, z, .085, .19, .085, '#ffffff'); addI('box', x, y + .2, z, .086, .03, .086, top); }
+                else if (kind === 'butter') addI('box', x, y + .013, z, .12, .055, .07, '#ffe066');
+                else { addI('cyl', x, y + .013, z, .04, .085, .04, '#ffffff'); addI('cyl', x, y + .098, z, .042, .01, .042, top); }
+              }
+              x += kind === 'butter' ? .135 : .1;
+            }
+          }
+        });
+      });
+    }
+
+    function bakeryCase(x0, x1) {
+      const L = x1 - x0, cx = (x0 + x1) / 2, cz = -14.05;
+      const g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+      box(L, .85, 1.0, 0xe39b4a, 0, .425, 0, g, { roughness: .5 });
+      box(L - .2, .6, .02, 0xf3b971, 0, .45, .51, g);
+      box(L, .04, 1.0, 0xffffff, 0, .86, 0, g);
+      for (const s of [-1, 1]) box(.08, 1.45, 1.04, 0xd8312f, s * L / 2, .73, 0, g);
+      const glass = new THREE.MeshStandardMaterial({ color: 0xe0f2ff, transparent: true, opacity: .2, roughness: .05, depthWrite: false });
+      const fg = new THREE.Mesh(new THREE.BoxGeometry(L - .1, .6, .015), glass); fg.position.set(0, 1.12, .38); fg.rotation.x = -.45; g.add(fg);
+      const tg = new THREE.Mesh(new THREE.BoxGeometry(L - .1, .015, .62), glass); tg.position.set(0, 1.4, -.1); g.add(tg);
+      box(L, .05, .1, 0xd8312f, 0, 1.42, -.45, g);
+      /* bread wall shelves behind */
+      box(L, .04, .45, 0xb07a44, 0, 1.8, -1.2, g); box(L, .04, .45, 0xb07a44, 0, 2.3, -1.2, g);
+      obst(x0 - .05, x1 + .05, -15.5, cz + .52, 1.5);
+      decorJobs.push(() => {
+        for (let x = x0 + .25; x < x1 - .2; x += .3) for (const z of [-14.3, -13.95]) {
+          const c = pick(['#c98a48', '#b5733a', '#d9a45f', '#8b5a2b']);
+          addI('sph', x, .95, z, .13, .065, .075, c, rand(-.2, .2));
+        }
+        for (const y of [1.82, 2.32]) for (let x = x0 + .2; x < x1 - .2; x += .26) addI('sph', x, y + .06, -15.25, .12, .06, .1, pick(['#c98a48', '#a8662f', '#e0b070']));
+      });
+    }
+
+    function fruitBin(cx, cz) {
+      const W = 2.4, Lz = 7;
+      const g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+      const wood = M(0xeba878, { roughness: .7 }), dark = M(0xd18d5c, { roughness: .7 }), lite = M(0xf7c39d, { roughness: .7 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.09, .14, .09, 0x8a5a33, sx * (W / 2 - .1), .07, sz * (Lz / 2 - .1), g);
+      box(W, .1, Lz, dark, 0, .17, 0, g);
+      for (const s of [-1, 1]) { box(.09, .72, Lz, wood, s * (W / 2 - .045), .52, 0, g); box(W, .72, .09, wood, 0, .52, s * (Lz / 2 - .045), g); }
+      for (let z = -Lz / 2 + .45; z < Lz / 2; z += .88) for (const s of [-1, 1]) box(.02, .6, .05, lite, s * (W / 2 + .005), .5, z, g);
+      for (let x = -W / 2 + .4; x < W / 2; x += .8) for (const s of [-1, 1]) box(.05, .6, .02, lite, x, .5, s * (Lz / 2 + .005), g);
+      box(W, .04, Lz, 0xf3b78c, 0, .88, 0, g).scale.set(1.02, 1, 1.003);
+      g.children[g.children.length - 1].visible = false;
+      box(W - .18, .45, Lz - .18, 0xb97b52, 0, .45, 0, g);
+      obst(cx - W / 2, cx + W / 2, cz - Lz / 2, cz + Lz / 2, .95);
+      const base = .68;
+      const sec = [
+        { x0: -1.1, x1: 0, z0: -3.4, z1: -1.6, r: .085, col: () => pick(['#f28a1a', '#f59a2a', '#ee7f12']), sy: 1 },
+        { x0: 0, x1: 1.1, z0: -3.4, z1: -1.6, r: .075, col: () => pick(['#f6dc35', '#f2d22b']), sy: .85, sx: 1.25 },
+        { x0: -1.1, x1: 0, z0: -1.6, z1: .2, r: .08, col: () => pick(['#d7262e', '#c21f2a', '#e0393f']), sy: .92 },
+        { x0: 0, x1: 1.1, z0: -1.6, z1: .2, r: .08, col: () => pick(['#8cc63f', '#9fd24f', '#7db536']), sy: .92 },
+      ];
+      decorJobs.push(() => {
+        for (const s of sec) for (let z = s.z0 + s.r; z <= s.z1 - s.r + .001; z += s.r * 2.02) for (let x = s.x0 + s.r; x <= s.x1 - s.r + .001; x += s.r * 2.02) {
+          const bump = .1 * (1 - Math.pow((x) / 1.2, 2));
+          addI('sph', cx + x, base + s.r + bump, cz + z, s.r * (s.sx || 1), s.r * s.sy, s.r, s.col(), rand(0, 3));
+        }
+        for (let z = .2 + .14; z < 1.75; z += .28) for (let x = -1.1 + .14; x < 1.1; x += .28) addI('melon', cx + x, base + .13 + .06 * (1 - x * x), cz + z, .13, .13, .13, 0, rand(0, 3));
+        for (let z = 1.75 + .22; z < 3.4; z += .42) for (let x = -1.1 + .27; x < 1.1; x += .52) addI('wm', cx + x, base + .2, cz + z, .2, .26, .2, 0, rand(-.2, .2), 0, Math.PI / 2);
+      });
+    }
+
+    function crate(x, z, ry = 0, w = .7, d = .5, h = .32, fill) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+      const wd = M(0xc48d4e, { roughness: .8 }), wd2 = M(0x9c6a35, { roughness: .8 });
+      box(w, .03, d, wd2, 0, .03, 0, g);
+      for (const y of [.07, .17, .27]) { for (const s of [-1, 1]) { box(w, .07, .025, wd, 0, y, s * d / 2, g); box(.025, .07, d, wd, s * w / 2, y, 0, g); } }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.04, h, .04, wd2, sx * w / 2, h / 2, sz * d / 2, g);
+      const cs = Math.cos(ry), sn = Math.sin(ry), hw = (Math.abs(w * cs) + Math.abs(d * sn)) / 2, hd = (Math.abs(w * sn) + Math.abs(d * cs)) / 2;
+      obst(x - hw, x + hw, z - hd, z + hd, h + .05);
+      if (fill) decorJobs.push(() => {
+        g.updateMatrixWorld(true); const v = new THREE.Vector3();
+        for (let a = -w / 2 + fill.r; a <= w / 2 - fill.r + .001; a += fill.r * 2.05) for (let b = -d / 2 + fill.r; b <= d / 2 - fill.r + .001; b += fill.r * 2.05) {
+          v.set(a, h - fill.r * .3, b); g.localToWorld(v);
+          addI('sph', v.x, v.y, v.z, fill.r * (fill.sx || 1), fill.r * (fill.sy || 1), fill.r, pick(fill.cols), rand(0, 3));
+        }
+      });
+      return g;
+    }
+
+    function crateStand(cx, cz) {
+      const g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+      const wd = M(0xb07a3e, { roughness: .75 }), wd2 = M(0x8c5a2b, { roughness: .75 });
+      for (const ze of [-1.55, 1.55]) {
+        for (const s of [-1, 1]) { const l = box(.09, 1.6, .09, wd2, s * .5, .76, ze, g); l.rotation.z = s * .42; }
+        box(1.3, .07, .07, wd2, 0, .5, ze, g); box(.6, .07, .07, wd2, 0, 1.25, ze, g);
+      }
+      box(.12, .1, 3.2, wd2, 0, 1.52, 0, g);
+      const trays = [];
+      for (const s of [-1, 1]) for (const [ox, oy] of [[.42, 1.0], [.74, .52]]) {
+        const t = new THREE.Group(); t.position.set(s * ox, oy, 0); t.rotation.z = -s * .3; g.add(t);
+        box(.62, .04, 3.0, wd, 0, 0, 0, t);
+        for (const e of [-1, 1]) { box(.62, .12, .04, wd, 0, .06, e * 1.5, t); box(.04, .12, 3.0, wd, e * .31, .06, 0, t); }
+        for (let z = -1.0; z <= 1.0; z += 1) box(.62, .12, .03, wd, 0, .06, z, t);
+        trays.push({ t, s, top: oy > .8 });
+      }
+      obst(cx - 1.12, cx + 1.12, cz - 1.62, cz + 1.62, 1.6);
+      decorJobs.push(() => {
+        g.updateMatrixWorld(true); const v = new THREE.Vector3();
+        for (const { t, s, top } of trays) {
+          const kind = s < 0 ? (top ? 'tomato' : 'carrot') : (top ? 'lettuce' : 'potato');
+          const r = { tomato: .07, carrot: .05, lettuce: .1, potato: .06 }[kind];
+          for (let a = -.26 + r; a <= .26 - r + .001; a += r * 2.05) for (let b = -1.45 + r; b <= 1.45 - r; b += r * 2.05) {
+            v.set(a, .03 + r * .85, b); t.localToWorld(v);
+            if (kind === 'tomato') addI('sph', v.x, v.y, v.z, r, r * .82, r, pick(['#e32b22', '#d42419', '#ef3b2c']));
+            else if (kind === 'lettuce') addI('ico', v.x, v.y, v.z, r, r * .8, r, pick(['#7ccf4f', '#6cc24a', '#93d866']), rand(0, 3));
+            else if (kind === 'potato') addI('sph', v.x, v.y, v.z, r * 1.2, r * .8, r, pick(['#c8a06a', '#b98d58']), rand(0, 3));
+            else addI('cone', v.x, v.y, v.z, .03, .22, .03, pick(['#f28c28', '#f57c1f']), rand(-.3, .3), 0, Math.PI / 2 + rand(-.1, .1));
+          }
+        }
+      });
+    }
+
+    function produceWall(z0, z1) {
+      const L = z1 - z0, cz = (z0 + z1) / 2;
+      const g = new THREE.Group(); g.position.set(0, 0, cz); scene.add(g);
+      box(.06, 2.0, L, 0xffffff, 19.95, 1.0, 0, g);
+      box(.9, .42, L, 0xf0f0f0, 19.55, .21, 0, g);
+      const tiers = [{ y: .44, d: .9 }, { y: .9, d: .7 }, { y: 1.36, d: .5 }];
+      tiers.forEach(t => { box(t.d, .04, L, 0xffffff, 20 - t.d / 2, t.y, 0, g); box(.02, .06, L, 0xd9e8d0, 20 - t.d, t.y - .02, 0, g); });
+      for (let z = -L / 2; z <= L / 2 + .01; z += L / 6) box(.9, 1.4, .04, 0xeeeeee, 19.55, .7, z, g);
+      obst(19.08, 20, z0, z1);
+      decorJobs.push(() => {
+        const seq = [
+          ['pear', 'avocado', 'lime', 'pepper'], ['onion', 'pear', 'pepper', 'avocado', 'lime'], ['cauli', 'eggp', 'leek', 'pepper', 'eggp']
+        ];
+        tiers.forEach((t, ti) => {
+          let z = z0 + .1, k = ti;
+          while (z < z1 - .2) {
+            const end = Math.min(z1 - .1, z + 1.2), kind = seq[ti][k++ % seq[ti].length];
+            for (; z < end; z += .17) for (let x = 20 - t.d + .12; x < 19.9; x += .17) {
+              const y = t.y + .02;
+              if (kind === 'pear') { addI('sph', x, y + .06, z, .06, .065, .06, '#c8d44a'); addI('sph', x, y + .14, z, .04, .045, .04, '#c8d44a'); }
+              else if (kind === 'avocado') addI('sph', x, y + .06, z, .055, .075, .055, '#2f5a1f');
+              else if (kind === 'lime') addI('sph', x, y + .05, z, .05, .05, .05, '#5fb83a');
+              else if (kind === 'onion') addI('sph', x, y + .055, z, .06, .055, .06, '#c9a15a');
+              else if (kind === 'pepper') addI('sph', x, y + .06, z, .06, .065, .06, pick(['#e63946', '#ffca3a', '#38b000']));
+              else if (kind === 'eggp') addI('sph', x, y + .055, z, .055, .055, .12, '#4b1f6e', 0, 0, 0);
+              else if (kind === 'leek') { addI('cyl', x, y + .03, z, .025, .03, .14, '#f2f5e8', 0, Math.PI / 2); }
+              else if (kind === 'cauli') { addI('ico', x, y + .08, z, .08, .07, .08, '#f4f1e4'); addI('ico', x, y + .05, z, .095, .045, .095, '#5d9c3b'); }
+            }
+          }
+        });
+      });
+    }
+
+    function scaleCounter(x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      box(.8, .9, .55, 0xf4a521, 0, .45, 0, g);
+      box(.95, .06, .68, 0xffffff, 0, .93, 0, g);
+      box(.5, .14, .42, 0x9aa1a8, 0, 1.03, 0, g, { metalness: .5, roughness: .35 });
+      box(.44, .02, .36, 0x4a4f55, 0, 1.11, 0, g, { metalness: .7, roughness: .3 });
+      for (const s of [-1, 1]) put(g, sphM(.025, s < 0 ? 0xe63946 : 0x3a86ff), s * .12, 1.03, .22);
+      put(g, cylM(.025, .025, .6, 0x4a4f55), .25, 1.25, -.15);
+      const scr = canvasTex(256, 192, (c, w, h) => { c.fillStyle = '#1f6fd1'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(30, 30, 40, 130); for (let i = 0; i < 5; i++) c.fillRect(90, 40 + i * 25, 120 - i * 10, 10); });
+      const sm = new THREE.MeshStandardMaterial({ map: scr, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: .6 });
+      const mon = box(.5, .38, .04, 0x2b2f33, .25, 1.62, -.15, g); mon.rotation.y = .5;
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(.44, .32), sm); s.position.set(0, 0, .021); mon.add(s);
+      obst(x - .5, x + .5, z - .36, z + .36, 1.15);
+    }
+
+    function checkout(cx, cz, n) {
+      const g = new THREE.Group(); g.position.set(cx, 0, cz); scene.add(g);
+      box(.9, .86, 3.2, 0x7a4a2a, 0, .43, 0, g, { roughness: .6 });
+      const gran = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#e9eaec'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2500; i++) { c.fillStyle = pick(['#555', '#888', '#a9a9a9', '#333']); c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
+      box(.96, .05, 3.26, new THREE.MeshStandardMaterial({ map: gran, roughness: .3 }), 0, .885, 0, g);
+      box(.6, .02, 1.5, 0x1d1d1d, 0, .92, -.75, g, { roughness: .9 });
+      box(.32, .012, .28, 0x222222, 0, .915, .45, g, { emissive: 0xff2020, emissiveIntensity: .35 });
+      box(.6, .02, .9, 0xbfc5ca, 0, .915, 1.1, g, { metalness: .5 });
+      put(g, cylM(.025, .025, .45, 0x333333), .32, 1.12, .45);
+      const scr = canvasTex(256, 192, (c, w, h) => { c.fillStyle = '#0d3b66'; c.fillRect(0, 0, w, h); c.fillStyle = '#7bdff2'; c.font = 'bold 34px Arial'; c.fillText('VR MARKET', 22, 52); c.fillStyle = '#fff'; c.font = '24px Arial'; c.fillText('Lane ' + n + ' open', 22, 110); c.fillText('Welcome!', 22, 150); });
+      const mon = box(.04, .3, .42, 0x222222, .32, 1.42, .45, g);
+      const sm = new THREE.Mesh(new THREE.PlaneGeometry(.38, .26), new THREE.MeshStandardMaterial({ map: scr, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: .7 })); sm.rotation.y = -Math.PI / 2; sm.position.x = -.021; mon.add(sm);
+      put(g, cylM(.035, .035, 2.6, 0xaaaaaa, 8), -.35, 1.3, -1.5);
+      const lt = box(.32, .32, .1, 0xffffff, -.35, 2.65, -1.5, g, { emissive: 0x22c55e, emissiveIntensity: .9 });
+      const nt = canvasTex(64, 64, c => { c.fillStyle = '#16a34a'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#fff'; c.font = 'bold 48px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 32, 35); });
+      lt.material = new THREE.MeshStandardMaterial({ map: nt, emissive: 0xffffff, emissiveMap: nt, emissiveIntensity: .8 });
+      obst(cx - .5, cx + 1.6, cz - 1.62, cz + 1.62, .95);
+    }
+
+    function promoTable(x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      put(g, cylM(.85, .85, .08, 0xc48d4e, 28), 0, .72, 0);
+      put(g, cylM(.12, .3, .7, 0x8c5a2b, 12), 0, .35, 0);
+      obst(x - .9, x + .9, z - .9, z + .9, .85);
+      decorJobs.push(() => {
+        const rr = .19;
+        addI('wm', x, .76 + rr, z, rr, rr * 1.3, rr, 0, 0, 0, Math.PI / 2);
+        for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addI('wm', x + Math.cos(a) * .42, .76 + rr, z + Math.sin(a) * .42, rr, rr * 1.3, rr, 0, -a, 0, Math.PI / 2); }
+        for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + .5; addI('wm', x + Math.cos(a) * .22, .76 + rr * 2.6, z + Math.sin(a) * .22, rr, rr * 1.3, rr, 0, -a, 0, Math.PI / 2); }
+        addI('wm', x, .76 + rr * 4.1, z, rr, rr * 1.3, rr, 0, 1, 0, Math.PI / 2);
+      });
+      postSign('SALE  🍉', '#e3262b', x, z + .2, 0, 1.15, 1.0, .38);
+    }
+
+    function basketModel(color = 0x1f3fd1) {
+      const g = new THREE.Group(); const m = M(color, { roughness: .45 });
+      box(.34, .02, .24, m, 0, .01, 0, g);
+      for (const s of [-1, 1]) { box(.34, .17, .015, m, 0, .095, s * .12, g); box(.015, .17, .24, m, s * .17, .095, 0, g); }
+      const h = put(g, new THREE.Mesh(new THREE.TorusGeometry(.13, .01, 6, 16, Math.PI), M(0x111111)), 0, .18, 0); h.rotation.y = Math.PI / 2;
+      return g;
+    }
+
+    /* ============================================================
+       Shopping cart model
+       ============================================================ */
+    function makeCart(withHands = false) {
+      const g = new THREE.Group();
+      const chrome = M(0xd2d6db, { metalness: .85, roughness: .28 });
+      const parts = []; const tm = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+      function wire(a, b, r = .0065) {
+        const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B);
+        const geo = new THREE.CylinderGeometry(r, r, len, 5, 1, true);
+        const q = new THREE.Quaternion().setFromUnitVectors(up, B.clone().sub(A).normalize());
+        geo.applyMatrix4(tm.compose(A.clone().add(B).multiplyScalar(.5), q, one)); parts.push(geo);
+      }
+      const bx = .25, tx = .3, bz0 = -.45, bz1 = .38, tz0 = -.56, tz1 = .46, by = .5, ty = 1.0;
+      const rect = (x, z0, z1, y, r) => { wire([-x, y, z0], [x, y, z0], r); wire([-x, y, z1], [x, y, z1], r); wire([-x, y, z0], [-x, y, z1], r); wire([x, y, z0], [x, y, z1], r); };
+      rect(tx, tz0, tz1, ty, .012); rect(bx, bz0, bz1, by, .01); rect((tx + bx) / 2, (tz0 + bz0) / 2, (tz1 + bz1) / 2, (ty + by) / 2, .007);
+      const n = 14, m = 8;
+      for (let i = 0; i <= n; i++) { const t = i / n; for (const s of [-1, 1]) wire([s * bx, by, bz0 + (bz1 - bz0) * t], [s * tx, ty, tz0 + (tz1 - tz0) * t]); }
+      for (let i = 0; i <= m; i++) { const t = i / m; wire([-bx + 2 * bx * t, by, bz0], [-tx + 2 * tx * t, ty, tz0]); wire([-bx + 2 * bx * t, by, bz1], [-tx + 2 * tx * t, ty, tz1]); }
+      for (let i = 1; i < n; i++) { const z = bz0 + (bz1 - bz0) * i / n; wire([-bx, by, z], [bx, by, z], .005); }
+      for (let i = 1; i < m; i++) { const x = -bx + 2 * bx * i / m; wire([x, by, bz0], [x, by, bz1], .005); }
+      const fy = .17;
+      wire([-.22, fy, -.5], [-.2, fy, .42], .013); wire([.22, fy, -.5], [.2, fy, .42], .013); wire([-.22, fy, -.5], [.22, fy, -.5], .013); wire([-.2, fy, .42], [.2, fy, .42], .013);
+      for (let i = 0; i < 6; i++) { const x = -.17 + i * .068; wire([x, fy + .01, -.48], [x, fy + .01, .4], .005); }
+      for (const s of [-1, 1]) {
+        wire([s * .2, fy, .42], [s * .3, ty + .02, .5], .014);
+        wire([s * .22, fy, -.5], [s * bx, by, bz0], .012);
+        wire([s * .22, fy, -.2], [s * bx, by, -.2], .01);
+        wire([s * .3, ty, tz1], [s * .31, 1.03, .58], .014);
+      }
+      const wm = new THREE.Mesh(mergeGeos(parts), chrome); wm.castShadow = true; g.add(wm);
+      const green = M(0x39b54a, { roughness: .4 });
+      const h = put(g, cylM(.03, .03, .68, green, 14), 0, 1.03, .58); h.rotation.z = Math.PI / 2;
+      for (const s of [-1, 1]) put(g, sphM(.035, green), s * .34, 1.03, .58);
+      for (const s of [-1, 1]) box(.06, .07, .08, green, s * .3, 1.0, -.55, g);
+      const lab = canvasTex(256, 48, c => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 48); c.fillStyle = '#e3262b'; c.font = '900 30px Arial Black, Impact'; c.fillText('VR', 34, 36); c.fillStyle = '#1f9d3a'; c.fillText('MARKET', 84, 36); });
+      const lm = new THREE.MeshStandardMaterial({ map: lab });
+      const p = new THREE.Mesh(new THREE.BoxGeometry(.5, .07, .012), [green, green, green, green, lm, lm]); p.position.set(0, .95, .47); p.rotation.x = -.15; g.add(p);
+      /* child seat flap */
+      box(.4, .14, .015, green, 0, .87, .44, g);
+      const wheels = [];
+      const wmat = M(0x2b2b2b, { roughness: .8 });
+      for (const [x, z] of [[-.2, -.47], [.2, -.47], [-.19, .4], [.19, .4]]) {
+        box(.02, .1, .04, chrome, x, .12, z, g);
+        const w = put(g, cylM(.055, .055, .035, wmat, 14), x, .056, z); w.rotation.z = Math.PI / 2; wheels.push(w);
+      }
+      g.userData.wheels = wheels;
+      if (withHands) {
+        const handsG = new THREE.Group(); g.add(handsG); g.userData.hands = handsG;
+        const skin = M(0xe8b796, { roughness: .7 }), sleeve = M(0x3a5f9a, { roughness: .8 });
+        for (const s of [-1, 1]) {
+          const hand = new THREE.Group(); hand.position.set(s * .2, 1.035, .58); handsG.add(hand);
+          const palm = put(hand, new THREE.Mesh(new THREE.CapsuleGeometry(.036, .07, 4, 10), skin), 0, .005, .005); palm.rotation.z = Math.PI / 2;
+          for (let f = 0; f < 4; f++) { const fi = put(hand, new THREE.Mesh(new THREE.CapsuleGeometry(.012, .03, 3, 6), skin), s * (-.03 + f * .02) * -1, -.01, -.035); fi.rotation.x = .9; }
+          const arm = put(hand, cylM(.04, .048, .42, sleeve, 10), s * .05, -.06, .22); arm.rotation.x = -1.2; arm.rotation.z = s * .25;
+          const wr = put(hand, cylM(.033, .036, .06, skin, 10), s * .01, -.005, .05); wr.rotation.x = -1.3;
+        }
+      }
+      return g;
+    }
+
+    /* ============================================================
+       People
+       ============================================================ */
+    function makePerson({ shirt, pants, skin, hair, female = false, basket = true, apron = false }) {
+      const g = new THREE.Group(); const legs = [], arms = [];
+      const S = M(shirt, { roughness: .8 }), P = M(pants, { roughness: .85 }), K = M(skin, { roughness: .7 }), H = M(hair, { roughness: .9 });
+      for (const s of [-1, 1]) {
+        const hip = new THREE.Group(); hip.position.set(s * .1, .92, 0); g.add(hip);
+        box(.15, .86, .17, P, 0, -.43, 0, hip); box(.16, .08, .27, 0x1e1e1e, 0, -.88, .04, hip); legs.push(hip);
+      }
+      box(.36, .16, .24, P, 0, .97, 0, g);
+      if (female) put(g, cylM(.2, .24, .62, S, 10), 0, 1.33, 0); else box(.46, .64, .26, S, 0, 1.33, 0, g);
+      if (apron) box(.4, .55, .02, 0x22a447, 0, 1.18, .14, g);
+      for (const s of [-1, 1]) {
+        const sh = new THREE.Group(); sh.position.set(s * (female ? .27 : .3), 1.58, 0); g.add(sh);
+        box(.13, .26, .14, S, 0, -.12, 0, sh); box(.1, .36, .11, K, 0, -.43, 0, sh); put(sh, sphM(.055, K), 0, -.64, 0); arms.push(sh);
+      }
+      put(g, cylM(.06, .07, .1, K, 10), 0, 1.68, 0);
+      put(g, sphM(.14, K), 0, 1.84, 0);
+      const hr = put(g, new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 10, 0, TAU, 0, Math.PI * .55), H), 0, 1.86, -.012);
+      hr.rotation.x = -.25;
+      if (female) box(.28, .38, .1, H, 0, 1.68, -.1, g);
+      for (const s of [-1, 1]) put(g, sphM(.017, 0x1a1a1a), s * .05, 1.86, .127, false);
+      if (basket) { const b = basketModel(0x1f3fd1); b.position.set(0, -.78, .05); b.rotation.y = Math.PI / 2; arms[1].add(b); }
+      return { g, legs, arms };
+    }
+
+    /* ============================================================
+       Product catalogue (all origin = bottom centre, front = +Z)
+       ============================================================ */
+    const B = {
+      apple() { const g = new THREE.Group(); put(g, sphM(.085, 0xd7262e, { roughness: .35 }), 0, .08, 0).scale.set(1, .9, 1); put(g, cylM(.005, .006, .045, 0x5a3a1a, 5), 0, .17, 0); const l = put(g, sphM(.025, 0x3d9b35, {}, 8), .022, .172, 0); l.scale.set(1, .3, .5); return g; },
+      orange() { const g = new THREE.Group(); put(g, sphM(.09, 0xf28a1a, { roughness: .75 }), 0, .09, 0); put(g, sphM(.012, 0x4c8a2a, {}, 6), 0, .178, 0); return g; },
+      melon() { const g = new THREE.Group(); put(g, new THREE.Mesh(new THREE.SphereGeometry(.13, 18, 12), melonMat), 0, .13, 0); return g; },
+      watermelon() { const g = new THREE.Group(); const m = put(g, new THREE.Mesh(new THREE.SphereGeometry(.19, 20, 14), wmMat), 0, .19, 0); m.scale.set(1, 1.3, 1); m.rotation.z = Math.PI / 2; return g; },
+      tomato() { const g = new THREE.Group(); put(g, sphM(.07, 0xe32b22, { roughness: .3 }), 0, .058, 0).scale.set(1, .82, 1); const c = put(g, new THREE.Mesh(new THREE.ConeGeometry(.035, .02, 5), M(0x2f8a2f)), 0, .118, 0); c.rotation.x = Math.PI; return g; },
+      carrot() { const g = new THREE.Group(); const c = put(g, new THREE.Mesh(new THREE.ConeGeometry(.032, .23, 12), M(0xf2801f, { roughness: .7 })), 0, .033, 0); c.rotation.z = Math.PI / 2; for (let i = 0; i < 3; i++) { const l = put(g, new THREE.Mesh(new THREE.ConeGeometry(.012, .12, 5), M(0x3a9b3a)), .17, .04 + i * .01, (i - 1) * .015); l.rotation.z = -Math.PI / 2 + (i - 1) * .3; } return g; },
+      lettuce() { const g = new THREE.Group(); put(g, new THREE.Mesh(new THREE.IcosahedronGeometry(.11, 1), M(0x79c84c, { flatShading: true })), 0, .09, 0).scale.set(1, .8, 1); put(g, new THREE.Mesh(new THREE.IcosahedronGeometry(.07, 1), M(0xa9e27a, { flatShading: true })), 0, .15, 0); return g; },
+      banana() { const g = new THREE.Group(); const y = M(0xf3d23b, { roughness: .5 }); for (let i = 0; i < 4; i++) { const t = put(g, new THREE.Mesh(new THREE.TorusGeometry(.12, .024, 6, 12, Math.PI * .55), y), 0, .145, (i - 1.5) * .04); t.rotation.z = Math.PI * 1.225; t.rotation.y = (i - 1.5) * .12; } put(g, cylM(.012, .012, .05, 0x6b4a1f, 6), -.1, .2, 0); return g; },
+      pineapple() { const g = new THREE.Group(); put(g, new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), pineMat), 0, .135, 0).scale.set(1, 1.5, 1); const lm = M(0x2e8b3a, { flatShading: true }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; const l = put(g, new THREE.Mesh(new THREE.ConeGeometry(.02, .17, 4), lm), Math.cos(a) * .025, .33, Math.sin(a) * .025); l.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); } return g; },
+      eggplant() { const g = new THREE.Group(); const b = put(g, new THREE.Mesh(new THREE.CapsuleGeometry(.05, .13, 6, 12), M(0x4b1f6e, { roughness: .2 })), 0, .05, 0); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 1); const c = put(g, new THREE.Mesh(new THREE.ConeGeometry(.042, .05, 6), M(0x3a8a3a)), .12, .05, 0); c.rotation.z = Math.PI / 2; return g; },
+      grapes() { const g = new THREE.Group(); const m = M(0x5e2a84, { roughness: .3 }); const layers = [[1, .03], [3, .07], [5, .11], [6, .15]]; layers.forEach(([n, y], li) => { const r = li * .022; for (let i = 0; i < n; i++) { const a = i / n * TAU + li; put(g, sphM(.028, m, {}, 8), Math.cos(a) * r, y, Math.sin(a) * r, false); } }); put(g, cylM(.006, .006, .05, 0x5a3a1a, 5), 0, .2, 0); return g; },
+      avocado() { const g = new THREE.Group(); put(g, sphM(.055, 0x2f5a1f, { roughness: .8 }), 0, .074, 0).scale.set(1, 1.35, 1); return g; },
+      water() { const g = new THREE.Group(); put(g, cylM(.038, .038, .2, new THREE.MeshStandardMaterial({ color: 0x8fd0ff, transparent: true, opacity: .6, roughness: .1 })), 0, .1, 0); put(g, cylM(.016, .038, .04, new THREE.MeshStandardMaterial({ color: 0x8fd0ff, transparent: true, opacity: .6, roughness: .1 })), 0, .22, 0); put(g, cylM(.017, .017, .02, 0x1d6fd6), 0, .25, 0); put(g, cylM(.039, .039, .06, new THREE.MeshStandardMaterial({ map: bandTex('water', '#1d6fd6', 'AQUA') })), 0, .1, 0); return g; },
+      cola() { const g = new THREE.Group(); put(g, cylM(.042, .042, .2, 0x2a0f08, 16, { roughness: .15 }), 0, .1, 0); put(g, cylM(.017, .042, .05, 0x2a0f08, 16, { roughness: .15 }), 0, .225, 0); put(g, cylM(.018, .018, .02, 0xd62828), 0, .26, 0); put(g, cylM(.043, .043, .07, new THREE.MeshStandardMaterial({ map: bandTex('cola', '#d62828', 'FIZZ') })), 0, .11, 0); return g; },
+      juice() { const g = new THREE.Group(); g.add(labeledBox(.08, .18, .06, '#ff9f1c', labelTex('juice', '#ff9f1c', 'JUICE', 'orange', '#fff', '#ffe08a'))); put(g, cylM(.012, .012, .015, 0x2a9d8f), 0, .19, 0); return g; },
+      greentea() { const g = new THREE.Group(); g.add(labeledBox(.07, .17, .07, '#2e9e4f', labelTex('tea', '#2e9e4f', 'GREEN', 'tea', '#fff', '#d8f3a3', '#1b5e20'))); return g; },
+      chips() { const g = new THREE.Group(); g.add(labeledBox(.17, .24, .055, '#ffcc00', labelTex('chips', '#ffcc00', 'CHIPS', 'classic salt', '#c1121f', '#ff7b39', '#fff'))); box(.17, .02, .02, 0xd4a800, 0, .25, 0, g); return g; },
+      cookies() { const g = new THREE.Group(); g.add(labeledBox(.2, .13, .06, '#1d4ed8', labelTex('cookies', '#1d4ed8', 'COOKIES', 'choco chip', '#fff', '#ffd166', '#5a2d0c', 256, 180))); return g; },
+      cereal() { const g = new THREE.Group(); g.add(labeledBox(.2, .28, .07, '#e63946', labelTex('cereal', '#e63946', 'SUNNY', 'corn flakes', '#fff', '#ffd23f', '#7a2a00', 256, 360))); return g; },
+      coffee() { const g = new THREE.Group(); put(g, cylM(.05, .05, .13, 0x3b2314, 16, { roughness: .2 }), 0, .065, 0); put(g, cylM(.052, .052, .03, 0xc1121f), 0, .145, 0); put(g, cylM(.051, .051, .06, new THREE.MeshStandardMaterial({ map: bandTex('coffee', '#f4e1c1', 'COFFEE', '#5a2d0c') })), 0, .065, 0); return g; },
+      pizza() { const g = new THREE.Group(); g.add(labeledBox(.26, .26, .035, '#b22222', labelTex('pizza', '#b22222', 'PIZZA', 'napoli', '#fff', '#ffcf56', '#7a1010', 256, 256))); return g; },
+      soup() { const g = new THREE.Group(); const lab = new THREE.MeshStandardMaterial({ map: bandTex('soup', '#ffffff', 'SOUP', '#d62828') }); const met = M(0xb8bec4, { metalness: .8, roughness: .3 }); put(g, new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .11, 18), [lab, met, met]), 0, .055, 0); return g; },
+      pasta() { const g = new THREE.Group(); g.add(labeledBox(.15, .22, .05, '#1e40af', labelTex('pasta', '#1e40af', 'PASTA', 'penne', '#fff', '#ffd23f', '#1e3a8a'))); return g; },
+      honey() { const g = new THREE.Group(); put(g, cylM(.05, .05, .12, new THREE.MeshStandardMaterial({ color: 0xf2a900, transparent: true, opacity: .88, roughness: .15 })), 0, .06, 0); put(g, cylM(.052, .052, .03, 0xffd23f), 0, .135, 0); put(g, cylM(.051, .051, .05, new THREE.MeshStandardMaterial({ map: bandTex('honey', '#fff7d6', 'HONEY', '#a15c00') })), 0, .06, 0); return g; },
+      oliveoil() { const g = new THREE.Group(); const gl = new THREE.MeshStandardMaterial({ color: 0x556b2f, transparent: true, opacity: .9, roughness: .15 }); put(g, cylM(.035, .035, .22, gl), 0, .11, 0); put(g, cylM(.014, .035, .06, gl), 0, .25, 0); put(g, cylM(.016, .016, .03, 0xc9a227, 10, { metalness: .7 }), 0, .29, 0); put(g, cylM(.036, .036, .07, new THREE.MeshStandardMaterial({ map: bandTex('oil', '#fff7d6', 'OLIVA', '#3f5a1a') })), 0, .1, 0); return g; },
+      milk() { const g = new THREE.Group(); g.add(labeledBox(.09, .19, .09, '#ffffff', labelTex('milk', '#ffffff', 'MILK', 'fresh farm', '#1f5fbf', '#9fd3ff', '#0b3d91'))); const w = M(0xf2f2f2); for (const s of [-1, 1]) { const r = box(.092, .01, .066, w, 0, .213, s * .022, g); r.rotation.x = -s * .78; } box(.092, .03, .008, w, 0, .245, 0, g); return g; },
+      cheese() { const g = new THREE.Group(); put(g, new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .07, 20, 1, false, 0, Math.PI / 3), M(0xf6c945, { roughness: .5 })), 0, .035, -.06); return g; },
+      yogurt() { const g = new THREE.Group(); const lab = new THREE.MeshStandardMaterial({ map: bandTex('yog', '#ffd6e5', 'YOGURT', '#c2185b') }); put(g, new THREE.Mesh(new THREE.CylinderGeometry(.045, .036, .09, 16, 1, true), lab), 0, .045, 0); put(g, cylM(.047, .047, .008, 0xe63973), 0, .094, 0); put(g, cylM(.036, .036, .004, 0xffffff), 0, .002, 0); return g; },
+      butter() { const g = new THREE.Group(); g.add(labeledBox(.13, .055, .07, '#ffe066', labelTex('butter', '#ffe066', 'BUTTER', '', '#1f5fbf', '#fff3b0', '#000', 256, 120))); return g; },
+      bread() { const g = new THREE.Group(); const b = put(g, new THREE.Mesh(new THREE.CapsuleGeometry(.065, .17, 6, 14), M(0xc68642, { roughness: .8 })), 0, .052, 0); b.rotation.z = Math.PI / 2; b.scale.set(.8, 1, 1); for (let i = -1; i <= 1; i++) { const s = box(.015, .01, .08, 0xe8c08a, i * .07, .105, 0, g); s.rotation.y = .5; } return g; },
+      croissant() { const g = new THREE.Group(); const t = put(g, new THREE.Mesh(new THREE.TorusGeometry(.06, .032, 8, 14, Math.PI * 1.15), M(0xd99b4a, { roughness: .7 })), 0, .03, 0); t.rotation.x = -Math.PI / 2; t.rotation.z = -.1; t.scale.set(1, 1, .7); return g; },
+    };
+    const CATALOG = {
+      apple: { name: 'Apple', price: .8, icon: '🍎', sec: 'Fruits', w: .2 },
+      orange: { name: 'Orange', price: .9, icon: '🍊', sec: 'Fruits', w: .2 },
+      melon: { name: 'Melon', price: 3.2, icon: '🍈', sec: 'Fruits', w: .3 },
+      watermelon: { name: 'Watermelon', price: 5.5, icon: '🍉', sec: 'Fruits', w: .5 },
+      tomato: { name: 'Tomato', price: .7, icon: '🍅', sec: 'Veggies', w: .16 },
+      carrot: { name: 'Carrot', price: .5, icon: '🥕', sec: 'Veggies', w: .1 },
+      lettuce: { name: 'Lettuce', price: 1.6, icon: '🥬', sec: 'Veggies', w: .25 },
+      banana: { name: 'Bananas', price: 1.2, icon: '🍌', sec: 'Produce wall', w: .3 },
+      pineapple: { name: 'Ananas', price: 3.5, icon: '🍍', sec: 'Produce wall', w: .24 },
+      eggplant: { name: 'Eggplant', price: 1.1, icon: '🍆', sec: 'Produce wall', w: .13 },
+      grapes: { name: 'Grapes', price: 2.8, icon: '🍇', sec: 'Produce wall', w: .2 },
+      avocado: { name: 'Avocado', price: 1.5, icon: '🥑', sec: 'Produce wall', w: .14 },
+      water: { name: 'Water bottle', price: 1.0, icon: '💧', sec: 'Drinks', w: .1 },
+      cola: { name: 'Cola bottle', price: 1.8, icon: '🥤', sec: 'Drinks', w: .1 },
+      juice: { name: 'Orange juice', price: 2.9, icon: '🧃', sec: 'Drinks', w: .1 },
+      greentea: { name: 'Green tea', price: 3.0, icon: '🍵', sec: 'Drinks', w: .1 },
+      chips: { name: 'Chips bag', price: 2.4, icon: '🍟', sec: 'Snacks', w: .2 },
+      cookies: { name: 'Cookies box', price: 2.6, icon: '🍪', sec: 'Snacks', w: .22 },
+      cereal: { name: 'Corn flakes', price: 4.2, icon: '🥣', sec: 'Snacks', w: .23 },
+      coffee: { name: 'Coffee jar', price: 6.9, icon: '☕', sec: 'Snacks', w: .12 },
+      pizza: { name: 'Pizza Napoli', price: 6.5, icon: '🍕', sec: 'Pantry', w: .29 },
+      soup: { name: 'Soup can', price: 1.5, icon: '🥫', sec: 'Pantry', w: .1 },
+      pasta: { name: 'Pasta', price: 1.9, icon: '🍝', sec: 'Pantry', w: .17 },
+      honey: { name: 'Honey jar', price: 4.5, icon: '🍯', sec: 'Pantry', w: .12 },
+      oliveoil: { name: 'Olive oil', price: 5.2, icon: '🫒', sec: 'Pantry', w: .1 },
+      milk: { name: 'Milk carton', price: 2.2, icon: '🥛', sec: 'Dairy', w: .11 },
+      cheese: { name: 'Cheese', price: 3.8, icon: '🧀', sec: 'Dairy', w: .14 },
+      yogurt: { name: 'Yogurt', price: 1.4, icon: '🍶', sec: 'Dairy', w: .1 },
+      butter: { name: 'Butter', price: 2.6, icon: '🧈', sec: 'Dairy', w: .15 },
+      bread: { name: 'Bread round', price: 2.5, icon: '🍞', sec: 'Bakery', w: .3 },
+      croissant: { name: 'Croissant', price: 1.3, icon: '🥐', sec: 'Bakery', w: .18 },
+    };
+    const money = v => '$' + v.toFixed(2);
+
+    /* ============================================================
+       Build the store
+       ============================================================ */
+    gondola(-13); gondola(-7); gondola(-1);
+    const fz = [-9.6, -8.2, -6.8, -5.4, -4.0, -2.6, -1.2, .2, 1.6];
+    const fk = ['water', 'water', 'soda', 'soda', 'juice', 'juice', 'tea', 'tea', 'soda'];
+    fz.forEach((z, i) => fridge(-19.525, z, fk[i]));
+    dairyUnit(-18, 4.5);
+    bakeryCase(8, 16);
+    fruitBin(12, -1);
+    crateStand(12, -8.5);
+    produceWall(-11.5, 3.0);
+    scaleCounter(14.6, -5.1);
+    checkout(10, 8.5, 1); checkout(14.5, 8.5, 2);
+    promoTable(5, -4);
+    crate(10.25, -6.4, .3, .7, .5, .32, { r: .085, cols: ['#f28a1a', '#f59a2a'] });
+    crate(13.9, -10.9, -.2, .7, .5, .32, { r: .07, cols: ['#c9a15a', '#b88f4a'] });
+    crate(4.9, -6.2, .5, .7, .5, .32, { r: .08, cols: ['#d7262e', '#8cc63f'] });
+    crate(17.6, 3.6, 0, .7, .5, .32, { r: .09, cols: ['#f2801f', '#ef7a10'] });
+
+    /* signs */
+    postSign('Fruits', '#6cc24a', 12, 2.25, 0);
+    postSign('Vegetables', '#8e6bc9', 12, -6.8, 0, 2.05, 1.6, .55);
+    hangSign('COLD DRINKS', '#1d6fd6', -16, -4.2);
+    hangSign('SNACKS · BREAKFAST', '#f08c00', -10, -4.2);
+    hangSign('PANTRY', '#7b4fc9', -4, -4.2);
+    hangSign('OILS · SOUPS', '#c2185b', 2, -4.2);
+    hangSign('FRESH FRUITS', '#2f9e44', 8, -4.2);
+    hangSign('FARM PRODUCE', '#2f9e44', 16.5, -4.2);
+    hangSign('DAIRY', '#2d706b', -7, -13.2, 0, 2.2);
+    hangSign('BAKERY', '#d8312f', 12, -12.9, 0, 2.2);
+    hangSign('CHECKOUT', '#16a34a', 12.2, 8.5, 0, 3.4);
+
+    /* entrance props: cart corral + baskets */
+    for (let i = 0; i < 3; i++) { const c = makeCart(); c.position.set(-6 + i * .32, 0, 13.6); c.rotation.y = -Math.PI / 2; scene.add(c); }
+    obst(-6.7, -4.7, 13.2, 14.0, 1.1);
+    for (let i = 0; i < 5; i++) { const b = basketModel(i % 2 ? 0x2fae4a : 0x1f3fd1); b.position.set(3.6, i * .09, 14.1); scene.add(b); }
+    obst(3.35, 3.85, 13.95, 14.25, .55);
+
+    /* ============================================================
+       Pickable products
+       ============================================================ */
+    const pickables = [], pickMeshes = [], itemsByKey = {};
+    function priceTag(key, x, y, z, rotY) {
+      const c = CATALOG[key];
+      const tex = canvasTex(256, 128, g => {
+        g.fillStyle = '#ffe14d'; rrect(g, 0, 0, 256, 128, 14); g.fill();
+        g.fillStyle = '#c1121f'; g.fillRect(0, 0, 256, 30);
+        g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText(c.name.toUpperCase(), 128, 23);
+        g.fillStyle = '#111'; g.font = '900 64px Arial Black, Impact'; g.fillText(money(c.price), 128, 102);
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(.17, .085), new THREE.MeshStandardMaterial({ map: tex, roughness: .5 }));
+      m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m);
+    }
+    function placeItem(key, x, y, z, sx, sz) {
+      const root = B[key]();
+      root.position.set(x, y, z);
+      root.rotation.y = Math.atan2(sx - x, sz - z);
+      root.userData = { key, stand: new THREE.Vector2(sx, sz), restock: 1 };
+      root.traverse(o => {
+        if (o.isMesh) {
+          o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+          o.userData.root = root; o.castShadow = true; pickMeshes.push(o);
+        }
+      });
+      scene.add(root); pickables.push(root); (itemsByKey[key] ||= []).push(root);
+      return root;
+    }
+    function placeRow(key, x, y, z, sx, sz, n = 3, reserve = true, tag = true) {
+      const w = CATALOG[key].w; const alongZ = Math.abs(sx - x) > Math.abs(sz - z);
+      for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * w; placeItem(key, alongZ ? x : x + o, y, alongZ ? z + o : z, sx, sz); }
+      const half = n * w / 2 + .08;
+      if (reserve) RES.push({ x0: alongZ ? x - .25 : x - half, x1: alongZ ? x + .25 : x + half, z0: alongZ ? z - half : z - .25, z1: alongZ ? z + half : z + .25, y0: y - .05, y1: y + .35 });
+      if (tag) {
+        const dx = sx - x, dz = sz - z, d = Math.hypot(dx, dz);
+        priceTag(key, x + dx / d * .17, y - .03, z + dz / d * .17, Math.atan2(dx, dz));
+      }
+    }
+    const LVL = .97;
+    /* gondolas */
+    placeRow('chips', -13.42, LVL, -6.5, -16, -6.5); placeRow('cookies', -13.42, LVL, -2.5, -16, -2.5);
+    placeRow('cereal', -12.58, LVL, -7, -10, -7); placeRow('coffee', -12.58, LVL, -3, -10, -3);
+    placeRow('pizza', -7.42, LVL, -6, -10, -6); placeRow('soup', -7.42, LVL, -1.5, -10, -1.5);
+    placeRow('pasta', -6.58, LVL, -7, -4, -7); placeRow('honey', -6.58, LVL, -2.5, -4, -2.5);
+    placeRow('oliveoil', -1.42, LVL, -6, -4, -6); placeRow('soup', -1.42, LVL, -1.5, -4, -1.5);
+    placeRow('cookies', -.58, LVL, -7.5, 2, -7.5); placeRow('cereal', -.58, LVL, -3, 2, -3); placeRow('chips', -.58, LVL, 0, 2, 0);
+    /* fridges */
+    placeRow('water', -19.25, 1.16, -8.2, -16, -8.2); placeRow('cola', -19.25, 1.16, -5.4, -16, -5.4);
+    placeRow('juice', -19.25, 1.16, -2.6, -16, -2.6); placeRow('greentea', -19.25, 1.16, .2, -16, .2);
+    /* dairy */
+    placeRow('milk', -14, 1.235, -14.98, -14, -11.8); placeRow('cheese', -9, 1.235, -14.98, -9, -11.8);
+    placeRow('yogurt', -4, 1.235, -14.98, -4, -11.8); placeRow('butter', 1, 1.235, -14.98, 1, -11.8); placeRow('milk', 3.5, .835, -14.98, 3.5, -11.8);
+    /* bakery */
+    placeRow('bread', 10, .88, -13.9, 10, -11.8, 3, false); placeRow('croissant', 13.5, .88, -13.9, 13.5, -11.8, 3, false);
+    /* fruit bin */
+    placeRow('orange', 11.15, .86, -3.5, 8, -3.5, 3, false, false); placeRow('apple', 11.15, .86, -1.7, 8, -1.7, 3, false, false);
+    placeRow('melon', 12.85, .84, .5, 16.5, .5, 3, false, false); placeRow('watermelon', 12.8, .86, 2.4, 16.5, 2.4, 2, false, false);
+    priceTag('orange', 10.75, .8, -3.5, -Math.PI / 2); priceTag('apple', 10.75, .8, -1.7, -Math.PI / 2);
+    priceTag('melon', 13.25, .8, .5, Math.PI / 2); priceTag('watermelon', 13.25, .8, 2.4, Math.PI / 2);
+    /* crate stand */
+    placeRow('tomato', 11.5, 1.12, -9.3, 8, -9.3, 3, false, false); placeRow('carrot', 11.2, .66, -7.7, 8, -7.7, 3, false, false);
+    placeRow('lettuce', 12.55, 1.13, -8.5, 16.5, -8.5, 3, false, false);
+    priceTag('tomato', 10.95, .85, -9.3, -Math.PI / 2); priceTag('carrot', 10.95, .45, -7.7, -Math.PI / 2); priceTag('lettuce', 13.05, .85, -8.5, Math.PI / 2);
+    /* produce wall */
+    placeRow('pineapple', 19.3, .46, -1, 16.5, -1); placeRow('banana', 19.45, .92, -4, 16.5, -4);
+    placeRow('eggplant', 19.45, .92, -7, 16.5, -7); placeRow('grapes', 19.45, .92, 1.6, 16.5, 1.6); placeRow('avocado', 19.45, .92, -10, 16.5, -10);
+
+    decorJobs.forEach(f => f());
+    buildInstances();
+
+    /* ============================================================
+       Player rig (A-Frame entity) : camera + cart + controllers
+       ============================================================ */
+    const rigEl = $('#rig'), camEl = $('#cam'), handL = $('#handL'), handR = $('#handR'), xrPivot = $('#xrPitchPivot').object3D;
+    const xrOffset = $('#xrHeadOffset').object3D;
+    const rig = rigEl.object3D;
+    const LC = () => camEl.components['look-controls'];
+    const headCam = () => sceneEl.camera;            // the THREE camera; in XR its local transform is the headset pose
+    const cart = makeCart(true); cart.position.set(0, 0, -.78); rig.add(cart);
+    const START = { x: 0, z: 11.5, yaw: 0 };
+    const player = { yaw: 0, vel: 0, bob: 0, turnVel: 0 };
+    const settings = { comfort: false, stickAim: false };
+    let inXR = false, inAR = false, xrPitch = 0, xrYaw = 0, lookVelX = 0, lookVelY = 0, xrBaseY = -1.6, pendingRecenter = 0, xrPaused = false;
+    function setPitch(p) { const lc = LC(); if (lc) lc.pitchObject.rotation.x = p; }
+    function getPitch() { const lc = LC(); return lc ? lc.pitchObject.rotation.x : 0; }
+    xrPivot.rotation.order = 'YXZ';
+    function setXrView(yaw, pitch) {
+      xrYaw = angDiff(0, yaw); xrPitch = clamp(pitch, -1.1, .8);
+      xrPivot.rotation.set(xrPitch, xrYaw, 0, 'YXZ');
+    }
+    function setXrPitch(p) { setXrView(xrYaw, p); }
+    function headYawTo(target, k) { const lc = LC(); if (lc) lc.yawObject.rotation.y += (target - lc.yawObject.rotation.y) * k; }
+
+    /* --- XR head helpers: recentering and turning around the head --- */
+    const UP = new THREE.Vector3(0, 1, 0), _eul = new THREE.Euler(0, 0, 0, 'YXZ'), _hv = new THREE.Vector3(), _hq = new THREE.Quaternion();
+    function yawOf(q) { _eul.setFromQuaternion(q, 'YXZ'); return _eul.y; }
+    /* Places the player's head at (x,z) facing yaw, with the cart right in front.
+       Without arguments, the cart is brought to wherever the head currently is / looks. */
+    function recenterXR(x, z, yaw) {
+      if (!inXR) return;
+      const c = headCam();
+      rig.updateMatrixWorld(true);
+      /* read where you're actually looking (including the stick view offset) before clearing it */
+      if (x === undefined) { c.getWorldPosition(_hv); c.getWorldQuaternion(_hq); x = _hv.x; z = _hv.z; yaw = yawOf(_hq); }
+      setXrView(0, 0); lookVelX = lookVelY = 0;
+      rig.updateMatrixWorld(true);
+      const ly = yawOf(c.quaternion);
+      const p = new THREE.Vector3(c.position.x, 0, c.position.z).applyAxisAngle(UP, -ly);
+      xrOffset.rotation.set(0, -ly, 0);
+      xrOffset.position.set(-p.x, xrBaseY, -p.z);
+      rig.position.set(x, 0, z); player.yaw = yaw; rig.rotation.y = yaw; player.vel = 0; player.turnVel = 0;
+      unstick(); rig.rotation.y = player.yaw;
+      rig.updateMatrixWorld(true);
+    }
+    /* turning in XR pivots around the head, not the rig origin, so the user doesn't get swung sideways */
+    function turnTo(newYaw) {
+      if (!inXR) return setYaw(newYaw);
+      const c = headCam();
+      rig.updateMatrixWorld(true); c.getWorldPosition(_hv); const bx = _hv.x, bz = _hv.z;
+      if (!setYaw(newYaw)) return false;
+      rig.rotation.y = player.yaw; rig.updateMatrixWorld(true); c.getWorldPosition(_hv);
+      /* keep the head still while turning, but only if that shift doesn't put the cart into something */
+      const cx = rig.position.x + bx - _hv.x, cz = rig.position.z + bz - _hv.z;
+      if (penetration(cx, cz, player.yaw) <= EPS) { rig.position.x = cx; rig.position.z = cz; }
+      return true;
+    }
+
+    /* --- comfort vignette + blink fade, attached to the head --- */
+    const comfortMat = new THREE.ShaderMaterial({
+      uniforms: { uVig: { value: 0 }, uFade: { value: 0 } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uVig; uniform float uFade; varying vec3 vP;
+    void main(){
+      vec3 d = normalize(vP);
+      float ang = acos(clamp(-d.z, -1.0, 1.0));
+      float inner = mix(1.3, 0.55, uVig);
+      float v = uVig > 0.001 ? smoothstep(inner, inner + 0.4, ang) : 0.0;
+      float a = max(v, uFade);
+      if (a < 0.003) discard;
+      gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+    }`,
+      transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,
+    });
+    const comfortMesh = new THREE.Mesh(new THREE.SphereGeometry(.3, 32, 16), comfortMat);
+    comfortMesh.renderOrder = 9999; comfortMesh.frustumCulled = false; comfortMesh.visible = false;
+    headCam().add(comfortMesh);
+    const xrFade = { v: 0, target: 0, cb: null };
+    let vignette = 0, lastYawForVig = 0, headWallFade = 0, headWallWarned = false;
+    /* fade to black, run fn while dark, fade back. Returns false if a blink is already running. */
+    function xrBlink(fn) {
+      if (!inXR) { fn(); return true; }
+      if (xrFade.cb) return false;
+      xrFade.target = 1; xrFade.cb = fn; return true;
+    }
+
+    /* clipboard with the list, clipped to the cart */
+    const clipTex = canvasTex(512, 680, () => { });
+    const clip = new THREE.Group(); clip.position.set(-.36, 1.1, .5); clip.rotation.set(-.75, .55, 0, 'YXZ'); cart.add(clip);
+    box(.22, .29, .01, 0x8b5a2b, 0, 0, 0, clip);
+    const clipPaper = new THREE.Mesh(new THREE.PlaneGeometry(.2, .265), new THREE.MeshStandardMaterial({ map: clipTex, roughness: .9, emissive: 0xffffff, emissiveMap: clipTex, emissiveIntensity: .35 })); clipPaper.position.z = .006; clip.add(clipPaper);
+    box(.08, .025, .02, 0xc0c4c8, 0, .135, .01, clip, { metalness: .8 });
+
+    /* ============================================================
+       In-world XR UI (cart buttons, status screen, results board)
+       ============================================================ */
+    const ui = new THREE.Group(); ui.visible = false; cart.add(ui);
+    const uiMeshes = [];
+    function uiTex(icon, c1, c2) {
+      return canvasTex(128, 128, g => {
+        const gr = g.createRadialGradient(45, 40, 6, 64, 64, 60); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 63, 0, TAU); g.fill();
+        g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 56, 0, TAU); g.fill();
+        g.font = '62px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+        g.fillText(icon, 64, 70);
+      });
+    }
+    function uiButton(icon, label, c1, c2, x, y, z, action, r = .045, ry = 0, rx = -.55) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ map: uiTex(icon, c1, c2), transparent: true, toneMapped: false }));
+      m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); m.userData = { action, label, ui: true }; ui.add(m); uiMeshes.push(m); return m;
+    }
+    /* quick bar sits just above the handle, tilted up at your eyes: reachable by touch and easy to aim at */
+    [
+      ['☰', 'Open the menu', '#fde68a', '#d97706', () => toggleMenu()],
+      ['↩️', 'Put back last item', '#b6ea6c', '#4a9a19', () => undoLast()],
+      ['🤖', 'Autopilot on / off', '#c79bff', '#6d28d9', () => toggleAuto()],
+      ['✔️', 'Go to checkout', '#62aaff', '#1248c0', () => goCheckout()],
+    ].forEach((b, i) => uiButton(b[0], b[1], b[2], b[3], -.135 + i * .09, 1.15, .42, b[4], .034, 0, -.9));
+    const statusTex = canvasTex(512, 256, () => { });
+    const statusPanel = new THREE.Mesh(new THREE.PlaneGeometry(.54, .28), new THREE.MeshBasicMaterial({ map: statusTex, transparent: true, toneMapped: false }));
+    statusPanel.position.set(.48, 1.48, -.58); statusPanel.rotation.set(-.05, -.28, 0, 'YXZ'); ui.add(statusPanel);
+    const boardTex = canvasTex(768, 600, () => { });
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.15, .9), new THREE.MeshBasicMaterial({ map: boardTex, toneMapped: false }));
+    board.visible = false; board.userData = { board: true }; scene.add(board);
+    function placeBoardInFront() {
+      const c = headCam(); rig.updateMatrixWorld(true);
+      c.getWorldPosition(_hv); c.getWorldQuaternion(_hq); const yaw = yawOf(_hq);
+      board.position.set(_hv.x - Math.sin(yaw) * 1.5, Math.max(1.1, _hv.y - .05), _hv.z - Math.cos(yaw) * 1.5);
+      board.rotation.set(0, yaw, 0);
+    }
+    /* floating price tag above whatever product a laser points at */
+    const tipTex = canvasTex(512, 160, () => { });
+    const tip3d = new THREE.Mesh(new THREE.PlaneGeometry(.36, .1125), new THREE.MeshBasicMaterial({ map: tipTex, transparent: true, toneMapped: false, depthTest: false }));
+    tip3d.renderOrder = 20; tip3d.visible = false; scene.add(tip3d);
+    let tipKey = null;
+    function showTip3d(root, headPos) {
+      if (!root) { tip3d.visible = false; return; }
+      const k = root.userData.key, it = CATALOG[k], onList = list.some(l => l.key === k && !l.done), id = k + '|' + onList;
+      if (id !== tipKey) {
+        tipKey = id;
+        const c = tipTex.userData.canvas, g = c.getContext('2d'), w = c.width, h = c.height;
+        g.clearRect(0, 0, w, h);
+        g.fillStyle = 'rgba(255,255,255,.96)'; rrect(g, 4, 4, w - 8, h - 8, 26); g.fill();
+        g.strokeStyle = onList ? '#2fb24a' : '#9aa5ad'; g.lineWidth = 8; rrect(g, 6, 6, w - 12, h - 12, 24); g.stroke();
+        g.fillStyle = '#14321c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const t1 = `${it.icon} ${it.name}  ${money(it.price)}`;
+        fitFont(g, t1, w - 48, 50, '900 #px Arial, sans-serif'); g.fillText(t1, w / 2, 58);
+        g.fillStyle = onList ? '#1f9d3a' : '#6b7280'; g.font = 'bold 30px Arial, sans-serif';
+        g.fillText(onList ? '✔ On your list · pull the trigger' : 'Not on your list', w / 2, 116);
+        tipTex.needsUpdate = true;
+      }
+      tip3d.visible = true;
+      tip3d.position.set(root.position.x, root.position.y + .4, root.position.z);
+      tip3d.lookAt(headPos);
+    }
+    let vrMsg = 'Welcome to VR Market!', vrMsgT = 4, statusT = 0;
+    function drawStatus() {
+      const c = statusTex.userData.canvas, g = c.getContext('2d'), w = c.width, h = c.height;
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = 'rgba(14,24,20,.9)'; rrect(g, 0, 0, w, h, 28); g.fill();
+      g.strokeStyle = '#2fb24a'; g.lineWidth = 6; rrect(g, 3, 3, w - 6, h - 6, 26); g.stroke();
+      g.textBaseline = 'middle';
+      g.fillStyle = timeLeft < 20 ? '#ff5a5a' : '#5ef08a'; g.font = '900 58px Arial Black, Impact, sans-serif'; g.textAlign = 'left'; g.fillText(fmtTime(timeLeft), 24, 52);
+      const found = list.filter(l => l.done).length, rem = budget - total, over = rem < -1e-6;
+      g.textAlign = 'right'; g.fillStyle = '#7fc4ff'; g.font = 'bold 30px Arial'; g.fillText(`Items ${found}/${list.length}`, w - 24, 36);
+      g.fillStyle = '#ffffff'; g.font = 'bold 26px Arial'; g.fillText(`Spent: ${money(total)} / ${money(budget)}`, w - 24, 72);
+      g.fillStyle = over ? '#ff5a5a' : '#5ef08a'; g.font = '900 28px Arial';
+      g.fillText(over ? `Over by ${money(-rem)}` : `Left: ${money(rem)}`, w - 24, 108);
+      g.fillStyle = '#e2e8f0'; g.textAlign = 'left'; g.font = 'bold 25px Arial';
+      const idle = xrPaused ? '⏸ Paused' : menu.visible ? '⏸ Menu: right stick or laser to choose, trigger or A to select' : 'Left stick looks + aims · right stick walks · trigger grabs · Y opens the menu';
+      const msg = vrMsgT > 0 ? vrMsg : (auto.on ? '🤖 Autopilot shopping…' : idle);
+      const words = msg.split(' '); let line = '', y = 160;
+      for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w - 48) { g.fillText(line, 24, y); line = wd; y += 34; if (y > 232) break; } else line = t; }
+      if (y <= 232) g.fillText(line, 24, y);
+      statusTex.needsUpdate = true;
+    }
+    function drawBoard(title, stars, rows, footer) {
+      const c = boardTex.userData.canvas, g = c.getContext('2d'), w = c.width, h = c.height;
+      g.fillStyle = '#ffffff'; rrect(g, 0, 0, w, h, 30); g.fill();
+      g.fillStyle = '#1f9d3a'; g.fillRect(0, 0, w, 90);
+      g.fillStyle = '#fff'; g.font = '900 50px Arial Black, Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, w / 2, 48);
+      g.fillStyle = '#f2a20b'; g.font = '60px sans-serif'; g.fillText('★'.repeat(stars) + '☆'.repeat(3 - stars), w / 2, 140);
+      g.textAlign = 'left'; g.font = 'bold 26px "Courier New", monospace';
+      rows.slice(0, 10).forEach((r, i) => { g.fillStyle = r[2] || '#222'; g.fillText(r[0], 50, 200 + i * 33); g.textAlign = 'right'; g.fillText(r[1], w - 50, 200 + i * 33); g.textAlign = 'left'; });
+      g.fillStyle = '#6d28d9'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.fillText(footer, w / 2, h - 36);
+      boardTex.needsUpdate = true;
+    }
+
+    /* NPC shoppers */
+    const npcDefs = [
+      { look: { shirt: 0x222222, pants: 0x4a5d7a, skin: 0xe0ac84, hair: 0x2b1d14 }, path: [[-10.9, 3], [-10.9, -10.8], [-4.9, -10.8], [-4.9, 3]] },
+      { look: { shirt: 0xf2c12e, pants: 0x222222, skin: 0x8d5a3b, hair: 0x1a1a1a, female: true }, path: [[-16.8, 2.6], [-16.8, -9.8]] },
+      { look: { shirt: 0x3a7bd5, pants: 0x2d2d2d, skin: 0xf1c7a1, hair: 0x8a5a2b, female: true }, path: [[7.2, 3], [7.2, -10.9], [17.3, -10.9], [17.3, 3]] },
+      { look: { shirt: 0xd9483b, pants: 0x3b3b4f, skin: 0xc68863, hair: 0x3a2414 }, path: [[3.2, -11.3], [-15.5, -11.3]] },
+      { look: { shirt: 0x5bb85d, pants: 0x2f4f6f, skin: 0xe8b996, hair: 0xd9b25a, female: true }, path: [[1.3, 3.2], [1.3, -9.2]] },
+    ];
+    const npcs = npcDefs.map((d, i) => {
+      const p = makePerson(d.look); p.g.position.set(d.path[0][0], 0, d.path[0][1]); scene.add(p.g);
+      return { ...p, path: d.path.map(a => new THREE.Vector2(...a)), i: 1, wait: i * .7, phase: rand(0, 6), browse: 0 };
+    });
+    const cashiers = [makePerson({ shirt: 0xffffff, pants: 0x1f2937, skin: 0xf0c29f, hair: 0x7a4b25, basket: false, apron: true }), makePerson({ shirt: 0xffffff, pants: 0x1f2937, skin: 0x9c6b4a, hair: 0x111111, female: true, basket: false, apron: true })];
+    cashiers[0].g.position.set(11.0, 0, 9.0); cashiers[1].g.position.set(15.5, 0, 9.0);
+    cashiers.forEach(c => { c.g.rotation.y = -Math.PI / 2; scene.add(c.g); });
+
+    /* locate marker */
+    const marker = new THREE.Group(); marker.visible = false; scene.add(marker);
+    const mcone = new THREE.Mesh(new THREE.ConeGeometry(.17, .38, 16), new THREE.MeshStandardMaterial({ color: 0x22dd55, emissive: 0x16a34a, emissiveIntensity: .9 }));
+    mcone.rotation.x = Math.PI; marker.add(mcone);
+    const mring = new THREE.Mesh(new THREE.RingGeometry(.42, .58, 36), new THREE.MeshBasicMaterial({ color: 0x22dd55, transparent: true, opacity: .6, side: THREE.DoubleSide }));
+    mring.rotation.x = -Math.PI / 2; scene.add(mring); mring.visible = false;
+    let markerBase = 2.5;
+    function showMarker(root) {
+      if (!root) { marker.visible = mring.visible = false; return; }
+      marker.visible = mring.visible = true;
+      marker.position.set(root.position.x, 0, root.position.z);
+      markerBase = Math.max(root.position.y + .7, 2.55);
+      mring.position.set(root.userData.stand.x, .015, root.userData.stand.y);
+    }
+
+    /* ============================================================
+       Navigation network (autopilot)
+       ============================================================ */
+    const NX = [-16, -10, -4, 2, 8, 16.5], NZ = [4, -11.8];
+    const NODES = []; NX.forEach(x => NZ.forEach(z => NODES.push(new THREE.Vector2(x, z))));
+    const nid = (i, j) => i * NZ.length + j;
+    const EDGES = [];
+    NX.forEach((x, i) => EDGES.push([nid(i, 0), nid(i, 1)]));
+    NZ.forEach((z, j) => { for (let i = 0; i < NX.length - 1; i++) EDGES.push([nid(i, j), nid(i + 1, j)]); });
+    function closestOnSeg(p, a, b) { const ab = b.clone().sub(a); const t = clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1); return a.clone().addScaledVector(ab, t); }
+    function snap(p) { let best = null; EDGES.forEach((e, k) => { const q = closestOnSeg(p, NODES[e[0]], NODES[e[1]]); const d = q.distanceTo(p); if (!best || d < best.d) best = { d, q, k }; }); return best; }
+    function planPath(from, to) {
+      const s = snap(from), t = snap(to), N = NODES.length, S = N, T = N + 1, pts = [...NODES, s.q, t.q];
+      const adj = Array.from({ length: N + 2 }, () => []);
+      const link = (a, b) => { const w = pts[a].distanceTo(pts[b]); adj[a].push([b, w]); adj[b].push([a, w]); };
+      EDGES.forEach(e => link(e[0], e[1]));
+      link(S, EDGES[s.k][0]); link(S, EDGES[s.k][1]); link(T, EDGES[t.k][0]); link(T, EDGES[t.k][1]);
+      if (s.k === t.k) link(S, T);
+      const dist = Array(N + 2).fill(Infinity), prev = Array(N + 2).fill(-1), done = Array(N + 2).fill(false); dist[S] = 0;
+      for (; ;) {
+        let u = -1; for (let i = 0; i < N + 2; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+        if (u < 0 || dist[u] === Infinity) break; done[u] = true; if (u === T) break;
+        for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+      }
+      const out = []; for (let u = T; u !== -1; u = prev[u]) out.unshift(pts[u].clone());
+      if (to.distanceTo(out[out.length - 1]) > .05) out.push(to.clone());
+      return out.filter((p, i) => i === 0 || p.distanceTo(out[i - 1]) > .05);
+    }
+
+    /* ============================================================
+       Game state + HUD
+       ============================================================ */
+    let state = 'intro';
+    let list = [], budget = 30, total = 0, timeLeft = 180, cartItems = [], locKey = null;
+    const TIME_LIMIT = 180;
+    let lastTickSec = -1, warned30 = false;
+    const auto = { on: false, phase: 'idle', path: [], target: null, wait: 0, goal: null, onlyCheckout: false };
+
+    function newList() {
+      const secs = {}; Object.entries(CATALOG).forEach(([k, v]) => (secs[v.sec] ||= []).push(k));
+      const names = Object.keys(secs).sort(() => Math.random() - .5).slice(0, 6);
+      list = names.map(s => ({ key: pick(secs[s]), done: false }));
+      const sum = list.reduce((a, l) => a + CATALOG[l.key].price, 0);
+      budget = Math.max(15, Math.ceil(sum * 1.3 / 5) * 5);
+    }
+    function drawClip() {
+      const c = clipTex.userData.canvas, g = c.getContext('2d'), w = 256, h = 340;
+      g.save(); g.scale(c.width / w, c.height / h);
+      g.fillStyle = '#fffef6'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#a9c5ec'; g.lineWidth = 2; for (let y = 70; y < h; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+      g.strokeStyle = '#f28b8b'; g.beginPath(); g.moveTo(30, 0); g.lineTo(30, h); g.stroke();
+      g.fillStyle = '#e3262b'; g.font = '900 30px Impact, Arial Black'; g.textAlign = 'center'; g.fillText('SHOPPING LIST', w / 2 + 10, 48);
+      g.textAlign = 'left';
+      list.forEach((l, i) => {
+        const y = 64 + i * 34; g.fillStyle = l.done ? '#7a9b80' : '#1638b8'; g.font = 'italic bold 23px "Comic Sans MS", cursive';
+        g.fillText(`${i + 1}- ${CATALOG[l.key].name}`, 38, y); if (l.done) { g.strokeStyle = '#2a8a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(36, y - 8); g.lineTo(240, y - 8); g.stroke(); }
+      });
+      const rem = budget - total, over = rem < -1e-6;
+      g.fillStyle = '#14a03c'; g.font = 'bold 19px "Comic Sans MS"'; g.fillText('Limit: ' + money(budget), 40, h - 38);
+      g.fillStyle = over ? '#e3262b' : '#14a03c'; g.font = 'bold 20px "Comic Sans MS"';
+      g.fillText(over ? 'Over: ' + money(-rem) : 'Left: ' + money(rem), 40, h - 8);
+      g.restore();
+      clipTex.needsUpdate = true;
+    }
+    function renderList() {
+      const ol = $('#listItems'); ol.innerHTML = '';
+      list.forEach((l, i) => {
+        const c = CATALOG[l.key], li = document.createElement('li');
+        li.className = (l.done ? 'done ' : '') + (locKey === l.key ? 'loc' : '');
+        li.innerHTML = `<span>${i + 1}- ${c.name}</span><span>${c.icon}</span>`;
+        li.onclick = () => locate(l.key);
+        ol.appendChild(li);
+      });
+      $('#budget').textContent = budget.toFixed(2);
+      const found = list.filter(l => l.done).length;
+      $('#itemCount').textContent = `${cartItems.length} · ${found}/${list.length}`;
+      const t = $('#total'); t.textContent = money(total); t.classList.toggle('over', total > budget + 1e-6);
+      drawClip(); statusT = 0; tipKey = null;
+    }
+    function nearestInstance(key) {
+      let best = null, bd = 1e9; const p = new THREE.Vector2(rig.position.x, rig.position.z);
+      for (const r of itemsByKey[key]) { const d = r.userData.stand.distanceTo(p) + r.userData.stand.distanceTo(new THREE.Vector2(r.position.x, r.position.z)); if (d < bd) { bd = d; best = r; } }
+      return best;
+    }
+    function locate(key) {
+      if (state !== 'playing') return;
+      locKey = key; showMarker(nearestInstance(key));
+      toast(`${CATALOG[key].icon} ${CATALOG[key].name} — follow the green arrow (${CATALOG[key].sec})`);
+      renderList();
+    }
+    let toastT = null;
+    function toast(msg, kind = '') {
+      const t = $('#toast'); t.textContent = msg; t.className = 'hud show ' + kind;
+      clearTimeout(toastT); toastT = setTimeout(() => t.className = 'hud', 2200);
+      vrMsg = msg; vrMsgT = 3; statusT = 0;
+      const ah = $('#arHint'); if (ah) ah.textContent = msg;
+    }
+    function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+    /* audio */
+    let actx = null, muted = false;
+    function initAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (_) { } }
+    function sfx(type) {
+      if (!actx || muted) return;
+      const t = actx.currentTime;
+      const play = (f0, f1, dur, wave, vol, delay = 0) => {
+        const o = actx.createOscillator(), g = actx.createGain(); o.type = wave; o.connect(g); g.connect(actx.destination);
+        o.frequency.setValueAtTime(f0, t + delay); o.frequency.exponentialRampToValueAtTime(f1, t + delay + dur);
+        g.gain.setValueAtTime(.0001, t + delay); g.gain.exponentialRampToValueAtTime(vol, t + delay + .01); g.gain.exponentialRampToValueAtTime(.0001, t + delay + dur);
+        o.start(t + delay); o.stop(t + delay + dur + .03);
+      };
+      if (type === 'pop') play(520, 980, .12, 'sine', .18);
+      else if (type === 'scan') play(1650, 1650, .09, 'square', .05);
+      else if (type === 'err') play(220, 150, .2, 'sawtooth', .08);
+      else if (type === 'tele') play(300, 1100, .25, 'sine', .12);
+      else if (type === 'click') play(900, 700, .05, 'sine', .1);
+      else if (type === 'tick') play(1250, 1250, .05, 'square', .035);
+      else if (type === 'bump') play(140, 90, .12, 'triangle', .12);
+      else if (type === 'win') [523, 659, 784, 1046].forEach((f, i) => play(f, f, .22, 'triangle', .15, i * .12));
+      else if (type === 'lose') [392, 330, 262].forEach((f, i) => play(f, f * .98, .3, 'triangle', .14, i * .18));
+    }
+    /* controller haptics straight from the XR input sources (works with any WebXR controller) */
+    let activeSession = null;
+    function buzzSrc(src, v = .4, ms = 40) {
+      try {
+        const gp = src?.gamepad; if (!gp) return;
+        const ha = gp.hapticActuators?.[0];
+        if (ha?.pulse) ha.pulse(v, ms);
+        else gp.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: v, weakMagnitude: v });
+      } catch (_) { }
+    }
+    function buzzHand(hand, v = .4, ms = 40) {
+      if (!activeSession) return;
+      for (const s of activeSession.inputSources) if (!hand || s.handedness === hand) buzzSrc(s, v, ms);
+    }
+
+    /* tweens */
+    const tweens = [];
+    function tween(dur, fn, done, delay = 0) { const tw = { t: -delay, dur, fn, done }; tweens.push(tw); return tw; }
+    function cancelTween(tw) { const i = tweens.indexOf(tw); if (i !== -1) tweens.splice(i, 1); }
+    function runTweens(dt) {
+      for (let i = tweens.length - 1; i >= 0; i--) {
+        const tw = tweens[i]; tw.t += dt; if (tw.t < 0) continue;
+        const k = Math.min(1, tw.t / tw.dur); tw.fn(k);
+        if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
+      }
+    }
+
+    /* ============================================================
+       Cart actions
+       ============================================================ */
+    function slotPos(i) {
+      const col = i % 3, row = Math.floor(i / 3) % 4, layer = Math.floor(i / 12);
+      return new THREE.Vector3(-.15 + col * .15, .515 + layer * .17, -.33 + row * .2);
+    }
+    function tryPick(root, fromXR = false) {
+      if (state !== 'playing') return false;
+      const key = root.userData.key, c = CATALOG[key];
+      const d = Math.hypot(root.position.x - rig.position.x, root.position.z - rig.position.z);
+      if (!fromXR && d > 4.3) { toast(`Push your cart closer to grab the ${c.name}`, 'bad'); sfx('err'); return false; }
+      const obj = B[key]();
+      root.getWorldPosition(obj.position); obj.rotation.y = root.rotation.y; scene.add(obj);
+      const slot = slotPos(cartItems.length), from = obj.position.clone(), r0 = obj.rotation.y, r1 = rand(-1, 1);
+      const entry = { key, obj, landed: false, tw: null }; cartItems.push(entry);
+      root.userData.restock = 0;
+      entry.tw = tween(.75, k => {
+        const e = ease(k), to = cart.localToWorld(slot.clone());
+        const ctrl = from.clone().lerp(to, .5); ctrl.y = Math.max(from.y, to.y) + .7;
+        const a = from.clone().lerp(ctrl, e), b = ctrl.clone().lerp(to, e); obj.position.copy(a.lerp(b, e));
+        obj.rotation.y = r0 + (r1 + rig.rotation.y - r0) * e; obj.rotation.x = Math.sin(e * Math.PI) * .8;
+      }, () => { cart.add(obj); obj.position.copy(slot); obj.rotation.set(0, r1, 0); entry.landed = true; entry.tw = null; if (inXR) buzzHand(null, .25, 25); });
+      total += c.price;
+      const li = list.find(l => l.key === key && !l.done);
+      if (li) {
+        li.done = true; toast(`✔ ${c.icon} ${c.name} added  (+${money(c.price)})`, 'good');
+        if (locKey === key) { locKey = null; showMarker(null); }
+        if (list.every(l => l.done)) setTimeout(() => state === 'playing' && toast('🎉 List complete! Head to the checkout ✔', 'good'), 1300);
+      } else toast(`${c.icon} ${c.name} is not on your list (+${money(c.price)})`, 'bad');
+      if (total > budget + 1e-6) setTimeout(() => state === 'playing' && toast('⚠️ Over the money limit! Put something back with ↩️', 'bad'), 900);
+      sfx('pop'); renderList();
+      return true;
+    }
+    function undoLast() {
+      if (state !== 'playing' || !cartItems.length) { toast('Your cart is empty'); return; }
+      const e = cartItems.pop();
+      if (e.tw) { cancelTween(e.tw); e.tw = null; }
+      total -= CATALOG[e.key].price; if (total < 1e-6) total = 0;
+      if (!cartItems.some(x => x.key === e.key)) { const l = list.find(l => l.key === e.key && l.done); if (l) l.done = false; }
+      const obj = e.obj, p = new THREE.Vector3(); obj.getWorldPosition(p);
+      if (obj.parent) obj.parent.remove(obj);
+      obj.position.copy(p); scene.add(obj);
+      tween(.4, k => { obj.position.y = p.y + k * .5; obj.scale.setScalar(Math.max(.001, 1 - k)); }, () => scene.remove(obj));
+      toast(`↩️ Put back ${CATALOG[e.key].name} (−${money(CATALOG[e.key].price)})`); sfx('tele'); renderList();
+    }
+
+    /* ============================================================
+       Movement / collision
+       ============================================================ */
+    function fwd(yaw) { return new THREE.Vector2(-Math.sin(yaw), -Math.cos(yaw)); }
+    /* The cart footprint is three circles along its length (body, basket, nose). penetration() returns how
+       deep they overlap walls, fixtures and shoppers. A move is allowed only if it ends clear, or if it
+       reduces the overlap (so you can always back out, but never push further in). */
+    const CART_PROBES = [[0, .3], [.8, .4], [1.3, .3]];
+    function penetration(px, pz, yaw) {
+      const f = fwd(yaw); let pen = 0;
+      for (const [d, r] of CART_PROBES) {
+        const x = px + f.x * d, z = pz + f.y * d;
+        pen += Math.max(0, -19.8 + r - x) + Math.max(0, x - (19.8 - r)) + Math.max(0, -15.4 + r - z) + Math.max(0, z - (15.3 - r));
+        for (const o of obstacles) {
+          const ox = Math.min(x - (o.minX - r), (o.maxX + r) - x), oz = Math.min(z - (o.minZ - r), (o.maxZ + r) - z);
+          if (ox > 0 && oz > 0) pen += Math.min(ox, oz);
+        }
+        for (const n of npcs) { const dd = Math.hypot(n.g.position.x - x, n.g.position.z - z); if (dd < r + .25) pen += r + .25 - dd; }
+      }
+      return pen;
+    }
+    const EPS = 1e-6;
+    function headInsideObstacle(p) {
+      if (!inAR && (p.x < -19.9 || p.x > 19.9 || p.z < -15.45 || p.z > 15.45)) return true;
+      for (const o of obstacles) if (p.y < o.h + .05 && p.x > o.minX + .05 && p.x < o.maxX - .05 && p.z > o.minZ + .05 && p.z < o.maxZ - .05) return true;
+      return false;
+    }
+    function blocked(px, pz, yaw) { return penetration(px, pz, yaw) > EPS; }
+    function moveOK(nx, nz, yaw, p0) { const p = penetration(nx, nz, yaw); return p <= EPS || p < p0 - 1e-5; }
+    /* one collision-checked step; slides along walls on the free axis. 0 = stopped, 1 = moved, 2 = slid */
+    function tryStep(dx, dz) {
+      const x = rig.position.x, z = rig.position.z, y = player.yaw, p0 = penetration(x, z, y);
+      if (moveOK(x + dx, z + dz, y, p0)) { rig.position.x += dx; rig.position.z += dz; return 1; }
+      if (Math.abs(dx) > 1e-5 && moveOK(x + dx, z, y, p0)) { rig.position.x += dx; return 2; }
+      if (Math.abs(dz) > 1e-5 && moveOK(x, z + dz, y, p0)) { rig.position.z += dz; return 2; }
+      return 0;
+    }
+    /* rotate the cart; if its nose would swing into something, ease it back a little first. false = can't turn */
+    function setYaw(y) {
+      const x = rig.position.x, z = rig.position.z, p0 = penetration(x, z, player.yaw);
+      if (moveOK(x, z, y, p0)) { player.yaw = y; return true; }
+      const f = fwd(y);
+      for (const d of [.08, .16, .25, .35, .5]) {
+        const nx = x - f.x * d, nz = z - f.y * d;
+        if (penetration(nx, nz, y) <= EPS) { rig.position.x = nx; rig.position.z = nz; player.yaw = y; return true; }
+      }
+      return false;
+    }
+    /* push the cart out to the nearest free spot (after recenter / entering XR in an awkward place) */
+    function unstick() {
+      const x = rig.position.x, z = rig.position.z, y = player.yaw;
+      if (!blocked(x, z, y)) return;
+      for (let r = .1; r <= 2.5; r += .1) for (let a = 0; a < TAU; a += Math.PI / 12) {
+        const nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+        if (!blocked(nx, nz, y)) { rig.position.x = nx; rig.position.z = nz; return; }
+      }
+    }
+    let cartKick = 0;   // short visual jolt of the cart when it hits something
+    function bumpFeedback(speed) {
+      if (bumpCD > 0 || speed < .35) return;
+      bumpCD = .45; sfx('bump');
+      cartKick = Math.min(.07, .025 + speed * .02);
+      if (inXR) buzzHand(null, clamp(.25 + speed * .2, .25, .8), 40 + speed * 20);
+    }
+    const keys = {}, dpad = {};
+    const xin = { lx: 0, ly: 0, rx: 0, ry: 0, snapReady: true };
+    let bumpCD = 0;
+    function manualMove(dt) {
+      const k = n => keys[n];
+      let f = (k('w') || k('arrowup') || dpad.up ? 1 : 0) - (k('s') || k('arrowdown') || dpad.down ? 1 : 0);
+      let t = (k('a') || k('arrowleft') || dpad.left ? 1 : 0) - (k('d') || k('arrowright') || dpad.right ? 1 : 0);
+      /* XR thumbsticks: analog response curve (dead zone rescaled, then eased) so a small push is a slow
+         creep and a full push is full speed. Right stick: Y pushes, X turns (smooth by default);
+         comfort mode switches to 30° snap turns. */
+      const curve = v => { const a = Math.abs(v); if (a < .12) return 0; const n = (a - .12) / .88; return Math.sign(v) * n * n * (3 - 2 * n) * .35 + Math.sign(v) * n * .65; };
+      if (curve(xin.ry)) f = -curve(xin.ry);          // right stick Y pushes / pulls the cart
+      if (inXR) {
+        const tx = xin.rx;                              // right stick X turns the cart
+        if (settings.comfort) {
+          if (Math.abs(tx) > .6 && xin.snapReady) { if (!turnTo(player.yaw - Math.sign(tx) * Math.PI / 6)) bumpFeedback(1); xin.snapReady = false; player.turnVel = 0; }
+          else if (Math.abs(tx) < .3) xin.snapReady = true;
+        } else if (curve(tx)) t = -curve(tx);
+      }
+      /* turn rate eases in and out instead of jumping */
+      const turnTarget = t * (inXR ? 1.7 : 1.9);
+      player.turnVel += (turnTarget - player.turnVel) * Math.min(1, dt * (t ? 7 : 10));
+      if (Math.abs(player.turnVel) > .002) { if (!turnTo(player.yaw + player.turnVel * dt)) { bumpFeedback(Math.abs(player.turnVel)); player.turnVel = 0; } } else player.turnVel = 0;
+      if (inXR) { const p = (k('r') ? 1 : 0) - (k('f') ? 1 : 0); if (p) setXrPitch(xrPitch + p * 1.4 * dt); }
+      /* walking pace in a headset; desktop keeps the original arcade speed */
+      const vmax = inXR ? (k('shift') ? 3.2 : 2.0) : (k('shift') ? 5.2 : 3.2);
+      const target = f * vmax * (f < 0 ? .6 : 1);
+      player.vel += (target - player.vel) * Math.min(1, dt * (Math.abs(target) > Math.abs(player.vel) ? 3.5 : 6));
+      bumpCD -= dt;
+      if (Math.abs(player.vel) > .001) {
+        /* small sub-steps (≤4 cm) so a fast cart or a slow frame can never tunnel through a shelf */
+        const dist = player.vel * dt, n = Math.max(1, Math.ceil(Math.abs(dist) / .04));
+        const v = fwd(player.yaw).multiplyScalar(dist / n);
+        let hit = false, slid = false;
+        for (let i = 0; i < n; i++) { const r = tryStep(v.x, v.y); if (!r) { hit = true; break; } if (r === 2) slid = true; }
+        if (hit) {
+          const sp = Math.abs(player.vel);
+          bumpFeedback(sp);
+          player.vel = sp > 1.4 ? -player.vel * .12 : 0;   // hard hit: tiny rebound; gentle hit: just stop
+        } else if (slid) player.vel *= Math.max(0, 1 - dt * 2.5);   // scraping along a shelf costs speed
+      }
+    }
+
+    /* ============================================================
+       Autopilot
+       ============================================================ */
+    function startAuto(onlyCheckout = false) {
+      if (state !== 'playing') return;
+      auto.on = true; auto.onlyCheckout = onlyCheckout; $('#autoBadge').classList.remove('hidden'); $('#btnAuto').classList.toggle('on', !onlyCheckout);
+      $('#autoBadge').textContent = onlyCheckout ? '🧾 Driving to checkout · press any key to drive' : '🤖 AUTOPILOT · press any key to drive';
+      autoNext();
+    }
+    function stopAuto() {
+      if (!auto.on) return;
+      auto.on = false; auto.phase = 'idle'; $('#autoBadge').classList.add('hidden'); $('#btnAuto').classList.remove('on');
+      if (!locKey) showMarker(null);
+    }
+    function toggleAuto() { if (state !== 'playing') return; if (auto.on && !auto.onlyCheckout) { stopAuto(); toast('🕹️ You are driving'); } else { startAuto(false); toast('🤖 Autopilot on'); } }
+    function autoNext() {
+      const pos = new THREE.Vector2(rig.position.x, rig.position.z);
+      const remaining = list.filter(l => !l.done);
+      if (remaining.length && !auto.onlyCheckout) {
+        let best = null, bd = 1e9;
+        for (const l of remaining) for (const r of itemsByKey[l.key]) { const d = r.userData.stand.distanceTo(pos); if (d < bd) { bd = d; best = r; } }
+        auto.target = best; auto.goal = 'item'; auto.path = planPath(pos, best.userData.stand); auto.phase = 'drive'; showMarker(best);
+      } else {
+        auto.goal = 'checkout'; auto.target = null; showMarker(null);
+        auto.path = [...planPath(pos, new THREE.Vector2(8, 4)), new THREE.Vector2(8.9, 5.6), new THREE.Vector2(8.9, 8.3)]; auto.phase = 'drive';
+      }
+      /* in a headset with comfort on, autopilot blinks between stops instead of steering the view around */
+      if (inXR && settings.comfort) { auto.phase = 'blink'; auto.wait = .6; }
+    }
+    function autoUpdate(dt) {
+      if (!inXR) headYawTo(0, Math.min(1, dt * 2));
+      if (auto.phase === 'drive') {
+        const wp = auto.path[0];
+        if (!wp) { auto.phase = 'face'; return; }
+        const dx = wp.x - rig.position.x, dz = wp.y - rig.position.z, d = Math.hypot(dx, dz);
+        if (d < .08) { auto.path.shift(); return; }
+        const want = Math.atan2(-dx, -dz), ad = angDiff(player.yaw, want);
+        player.yaw += ad * Math.min(1, dt * 4.5);
+        const speed = Math.abs(ad) > 1.0 ? .35 : (inXR ? 2.0 : 3.4) * (1 - Math.abs(ad) * .55) * Math.min(1, d / .8 + .35);
+        player.vel = speed;
+        const step = Math.min(d, speed * dt); rig.position.x += dx / d * step; rig.position.z += dz / d * step;
+        if (!inXR) setPitch(getPitch() + (-.3 - getPitch()) * Math.min(1, dt * 2));
+      } else if (auto.phase === 'blink') {
+        player.vel = 0; auto.wait -= dt;
+        if (auto.wait <= 0) {
+          const dest = auto.path[auto.path.length - 1] || new THREE.Vector2(rig.position.x, rig.position.z);
+          const yaw = auto.goal === 'item' ? Math.atan2(-(auto.target.position.x - dest.x), -(auto.target.position.z - dest.y)) : Math.PI;
+          const ok = xrBlink(() => {
+            if (!auto.on) return;
+            if (inXR) recenterXR(dest.x, dest.y, yaw); else { rig.position.set(dest.x, 0, dest.y); player.yaw = yaw; }
+            auto.path = []; auto.phase = 'grab'; auto.wait = .55;
+          });
+          auto.phase = ok ? 'blinking' : 'blink'; if (!ok) auto.wait = .2;
+        }
+      } else if (auto.phase === 'blinking') {
+        player.vel = 0;
+      } else if (auto.phase === 'face') {
+        player.vel = 0;
+        const want = auto.goal === 'item' ? Math.atan2(-(auto.target.position.x - rig.position.x), -(auto.target.position.z - rig.position.z)) : Math.PI;
+        const ad = angDiff(player.yaw, want); player.yaw += ad * Math.min(1, dt * 5);
+        if (auto.goal === 'item' && !inXR) {
+          const hd = Math.hypot(auto.target.position.x - rig.position.x, auto.target.position.z - rig.position.z);
+          const wantPitch = clamp(Math.atan2(auto.target.position.y - 1.6, hd - .3) - .05, -.8, .2);
+          setPitch(getPitch() + (wantPitch - getPitch()) * Math.min(1, dt * 4));
+        }
+        if (Math.abs(ad) < .04) { auto.phase = 'grab'; auto.wait = .45; }
+      } else if (auto.phase === 'grab') {
+        auto.wait -= dt;
+        if (auto.wait <= 0) {
+          if (auto.goal === 'item') { tryPick(auto.target); auto.phase = 'after'; auto.wait = .75; }
+          else { stopAuto(); startScan(); }
+        }
+      } else if (auto.phase === 'after') { auto.wait -= dt; if (auto.wait <= 0) autoNext(); }
+    }
+
+    /* ============================================================
+       Checkout scanning + results
+       ============================================================ */
+    let scanning = false, emptyWarn = 0;
+    function inCheckoutZone() { const x = rig.position.x, z = rig.position.z; return x > 8.2 && x < 9.6 && z > 7.0 && z < 10.4; }
+    function startScan() {
+      if (state !== 'playing') return;
+      if (!cartItems.length) { toast('Your cart is empty — grab some items first!', 'bad'); sfx('err'); return; }
+      state = 'checkout'; stopAuto(); scanning = true; player.vel = 0;
+      showMarker(null); toast('🧾 Scanning your items…');
+      const belt0 = new THREE.Vector3(9.98, .94, 7.4), scan = new THREE.Vector3(9.98, .94, 8.95), bag = new THREE.Vector3(9.98, .94, 9.7);
+      const items = cartItems.slice();
+      items.forEach((e, i) => {
+        if (e.tw) { cancelTween(e.tw); e.tw = null; }
+        const d0 = i * .55;
+        tween(.4, k => {
+          if (!e._started) { e._started = true; const p = new THREE.Vector3(); e.obj.getWorldPosition(p); if (e.obj.parent) e.obj.parent.remove(e.obj); e.obj.position.copy(p); scene.add(e.obj); e._from = p; }
+          const ee = ease(k), c = e._from.clone().lerp(belt0, .5); c.y += .5;
+          const a = e._from.clone().lerp(c, ee), b = c.clone().lerp(belt0, ee); e.obj.position.copy(a.lerp(b, ee));
+        }, null, d0);
+        tween(.35, k => e.obj.position.lerpVectors(belt0, scan, k), () => { sfx('scan'); buzzHand(null, .2, 20); }, d0 + .4);
+        tween(.35, k => { e.obj.position.lerpVectors(scan, bag, k); e.obj.scale.setScalar(Math.max(.001, 1 - k * .85)); }, () => scene.remove(e.obj), d0 + .75);
+      });
+      setTimeout(() => { scanning = false; if (state === 'checkout') finish(false); }, (items.length * .55 + 1.4) * 1000);
+    }
+    function finish(timeUp) {
+      state = 'done'; stopAuto(); closeMenu();
+      const found = list.filter(l => l.done).length, within = total <= budget + 1e-6;
+      let stars = 0;
+      if (!timeUp) { if (found === list.length) stars = within ? 3 : 2; else if (found >= list.length / 2) stars = 1; }
+      sfx(stars >= 2 ? 'win' : 'lose');
+      const counts = {}; cartItems.forEach(e => counts[e.key] = (counts[e.key] || 0) + 1);
+      const rows = Object.entries(counts).map(([k, n]) => `<div class="row"><span>${CATALOG[k].icon} ${n}× ${CATALOG[k].name}${list.some(l => l.key === k) ? '' : ' (extra)'}</span><span>${money(CATALOG[k].price * n)}</span></div>`).join('');
+      const missing = list.filter(l => !l.done).map(l => `<div class="row miss"><span>✗ missing: ${CATALOG[l.key].name}</span><span></span></div>`).join('');
+      const title = timeUp ? "⏰ Time's up!" : stars === 3 ? '🏆 Perfect shop!' : stars === 2 ? '🛒 Nice shopping!' : '🧾 Checkout done';
+      $('#resultsCard').innerHTML = `
+    <h1 style="font-size:36px">${title}</h1>
+    <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+    <div class="sub">List items found: <b>${found}/${list.length}</b> · Time left: <b>${fmtTime(timeLeft)}</b></div>
+    <div class="receipt"><div class="row" style="justify-content:center;font-weight:800">VR MARKET — RECEIPT</div>${rows || '<div class="row"><span>(no items)</span></div>'}${missing}
+      <div class="row tot"><span>TOTAL</span><span>${money(total)}</span></div>
+      <div class="row ${within ? '' : 'miss'}"><span>Money limit</span><span>${money(budget)} ${within ? '✓' : '✗ over'}</span></div></div>
+    <div class="btns"><button class="btn" id="again">🔁 Shop again</button><button class="btn alt" id="againDemo">🤖 Autopilot run</button></div>`;
+      $('#results').classList.remove('hidden');
+      $('#again').onclick = () => resetGame(false);
+      $('#againDemo').onclick = () => resetGame(true);
+      /* in-headset receipt board, placed in front of the player's eyes */
+      const vrRows = Object.entries(counts).map(([k, n]) => [`${n}x ${CATALOG[k].name}`, money(CATALOG[k].price * n)]);
+      list.filter(l => !l.done).forEach(l => vrRows.push([`x missing: ${CATALOG[l.key].name}`, '', '#c22']));
+      vrRows.push(['TOTAL', money(total), '#000'], ['Money limit', money(budget) + (within ? ' ✓' : ' over'), within ? '#14a03c' : '#c22']);
+      drawBoard(timeUp ? "Time's up!" : `Found ${found}/${list.length} items`, stars, vrRows, '▶ Point here and pull the trigger (or press A) to shop again');
+      board.visible = inXR;
+      if (inXR) { placeBoardInFront(); ui.visible = false; clip.visible = false; tip3d.visible = false; buzzHand(null, .6, 120); }
+    }
+    let demoT = null;
+    function resetGame(demo) {
+      clearTimeout(demoT); tweens.length = 0;
+      cartItems.forEach(e => { e.obj.parent && e.obj.parent.remove(e.obj); });
+      for (const r of pickables) { r.userData.restock = 1; r.scale.setScalar(1); }
+      cartItems = []; total = 0; timeLeft = TIME_LIMIT; locKey = null; showMarker(null); scanning = false;
+      lastTickSec = -1; warned30 = false;
+      newList(); renderList();
+      player.vel = 0;
+      if (inXR) recenterXR(START.x, START.z, START.yaw);
+      else { rig.position.set(START.x, 0, START.z); player.yaw = START.yaw; setPitch(-.3); }
+      $('#results').classList.add('hidden'); board.visible = false;
+      if (inXR) { ui.visible = true; clip.visible = true; }
+      state = 'playing';
+      if (demo) demoT = setTimeout(() => state === 'playing' && startAuto(false), 500);
+      toast('🛒 New shopping list — happy shopping!', 'good');
+    }
+
+    /* ============================================================
+       Teleport menu (HTML + in-world buttons)
+       ============================================================ */
+    const SECTIONS = [
+      { name: 'Fruits', icon: '🍎', x: 8, z: -2.6, yaw: -Math.PI / 2 },
+      { name: 'Vegetables', icon: '🥕', x: 8, z: -8.5, yaw: -Math.PI / 2 },
+      { name: 'Produce wall', icon: '🍍', x: 16.5, z: -3, yaw: -Math.PI / 2 },
+      { name: 'Drinks', icon: '🥤', x: -16, z: -3.5, yaw: Math.PI / 2 },
+      { name: 'Snacks', icon: '🍪', x: -10, z: .5, yaw: 0 },
+      { name: 'Pantry', icon: '🥫', x: -4, z: .5, yaw: 0 },
+      { name: 'Dairy', icon: '🥛', x: -8, z: -11.8, yaw: 0 },
+      { name: 'Bakery', icon: '🥖', x: 12, z: -11.8, yaw: 0 },
+      { name: 'Checkout', icon: '🧾', x: 8.9, z: 5.8, yaw: Math.PI },
+    ];
+    SECTIONS.forEach((s, i) => {
+      const b = document.createElement('div'); b.className = 'tbtn'; b.innerHTML = `${s.icon}<span>${s.name}</span>`;
+      b.onclick = () => teleport(s); $('#teleMenu').appendChild(b);
+    });
+
+    /* ============================================================
+       XR menu: a big panel summoned in front of you (Y button, ☰ on the
+       cart, Q key). Buttons are large, labelled, laser- or touch-pressable.
+       ============================================================ */
+    const menu = new THREE.Group(); menu.visible = false; rig.add(menu);
+    const menuBlockers = [], menuTiles = [], navRows = [];
+    let menuFocus = null, menuNavReady = true, menuNavHold = 0;
+    const PX = 1600;  // texture pixels per metre
+    function drawTile(g, w, h, icon, text, bg, active, focused) {
+      const r = Math.min(w, h) * .18;
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = active ? '#1f9d3a' : bg; rrect(g, 4, 4, w - 8, h - 8, r); g.fill();
+      if (focused) { g.fillStyle = 'rgba(255,255,255,.16)'; rrect(g, 4, 4, w - 8, h - 8, r); g.fill(); }
+      g.strokeStyle = focused ? '#fde047' : active ? '#bbf7d0' : 'rgba(255,255,255,.55)';
+      g.lineWidth = focused ? 14 : 5; rrect(g, focused ? 9 : 5, focused ? 9 : 5, w - (focused ? 18 : 10), h - (focused ? 18 : 10), r); g.stroke();
+      g.fillStyle = '#fff'; g.textBaseline = 'middle';
+      const emoji = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      if (h / w > .7) {
+        g.textAlign = 'center'; g.font = `${h * .4 | 0}px ${emoji}`; g.fillText(icon, w / 2, h * .4);
+        fitFont(g, text, w * .88, h * .15 | 0, 'bold #px Arial, sans-serif'); g.fillText(text, w / 2, h * .8);
+      } else {
+        g.textAlign = 'left'; g.font = `${h * .55 | 0}px ${emoji}`; g.fillText(icon, h * .22, h * .54);
+        fitFont(g, text, w - h * 1.15, h * .34 | 0, 'bold #px Arial, sans-serif'); g.fillText(text, h * 1.0, h * .54);
+      }
+    }
+    function menuTile(w, h, x, y, def) {
+      const tex = canvasTex(Math.round(w * PX), Math.round(h * PX), () => { });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+      m.position.set(x, y, .004); m.renderOrder = 31;
+      m.userData = {
+        ui: true, hoverScale: 1.06, focused: false, label: def.label || def.text(),
+        action: def.fn,
+        redraw() { const c = tex.userData.canvas; drawTile(c.getContext('2d'), c.width, c.height, def.icon, def.text(), def.bg || '#1e3a5f', def.active ? def.active() : false, m.userData.focused); tex.needsUpdate = true; m.userData.label = def.label || def.text(); },
+      };
+      m.userData.redraw(); menu.add(m); uiMeshes.push(m); menuTiles.push(m); return m;
+    }
+    {
+      const W = .64, H = .5;
+      const bgTex = canvasTex(1024, 800, (g, w, h) => {
+        g.fillStyle = 'rgba(12,22,17,.94)'; rrect(g, 0, 0, w, h, 40); g.fill();
+        g.strokeStyle = '#2fb24a'; g.lineWidth = 6; rrect(g, 3, 3, w - 6, h - 6, 38); g.stroke();
+        g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left';
+        g.font = '900 42px Arial, sans-serif'; g.fillText('Menu', 36, 56);
+        g.fillStyle = '#fcd34d'; g.font = 'bold 26px Arial, sans-serif'; g.fillText('Timer paused', 160, 58);
+        g.fillStyle = '#a7f3d0'; g.font = 'bold 30px Arial, sans-serif'; g.fillText('Go to a section', 36, 278);
+        g.fillStyle = '#cbd5e1'; g.font = '600 24px Arial, sans-serif'; g.textAlign = 'center';
+        g.fillText('Aim with the left stick or point, or step with the right stick. Trigger or A selects, B closes.', w / 2, 764);
+      });
+      const bg = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: bgTex, transparent: true, toneMapped: false }));
+      bg.renderOrder = 30; bg.userData = { block: true }; menu.add(bg); menuBlockers.push(bg);
+      const closeTile = menuTile(.13, .05, W / 2 - .085, .212, { icon: '✖', text: () => 'Close', bg: '#7f1d1d', label: 'Close the menu', fn: () => closeMenu() });
+      navRows.push([closeTile]);
+      const acts = [
+        { icon: '📋', text: () => clip.visible ? 'Hide list' : 'Show list', fn: () => { clip.visible = !clip.visible; } },
+        { icon: '↩️', text: () => 'Put back', fn: () => undoLast() },
+        { icon: '🤖', text: () => auto.on && !auto.onlyCheckout ? 'Stop auto' : 'Autopilot', active: () => auto.on && !auto.onlyCheckout, fn: () => { toggleAuto(); closeMenu(); } },
+        { icon: '✔️', text: () => 'Checkout', fn: () => { closeMenu(); goCheckout(); } },
+        { icon: '🌀', text: () => settings.comfort ? 'Comfort on' : 'Comfort off', active: () => settings.comfort, fn: () => toggleComfort() },
+        { icon: '🎯', text: () => 'Recenter', fn: () => { closeMenu(); recenterXR(); } },
+      ];
+      const tw = .092, gap = .01, x0 = -(acts.length * tw + (acts.length - 1) * gap) / 2 + tw / 2;
+      navRows.push(acts.map((a, i) => menuTile(tw, tw, x0 + i * (tw + gap), .144, a)));
+      const gw = .195, gh = .07;
+      SECTIONS.forEach((sec, i) => {
+        const col = i % 3, row = Math.floor(i / 3);
+        const t = menuTile(gw, gh, -gw - gap + col * (gw + gap), .015 - row * .085,
+          { icon: sec.icon, text: () => sec.name, bg: '#1b4f9c', label: 'Go to ' + sec.name, fn: () => { closeMenu(); teleport(sec); } });
+        (navRows[2 + row] ||= []).push(t);
+      });
+    }
+    function refreshMenu() { menuTiles.forEach(t => t.userData.redraw()); }
+    function uiRestScale(o) { return _hl.has(o) ? (o.userData.hoverScale || 1.25) : (o.userData.focused ? 1.06 : 1); }
+    function setMenuFocus(t, announce = true) {
+      if (menuFocus === t) return;
+      const old = menuFocus; menuFocus = t;
+      for (const m of [old, t]) if (m) { m.userData.focused = m === t; m.userData.redraw(); m.scale.setScalar(uiRestScale(m)); }
+      if (t && announce) { vrMsg = t.userData.label; vrMsgT = 1; statusT = 0; }
+    }
+    function navMenu(dx, dy) {
+      let r = navRows.findIndex(row => row.includes(menuFocus)), c;
+      if (r < 0) { setMenuFocus(navRows[1][0]); return; }
+      c = navRows[r].indexOf(menuFocus);
+      if (dy) {
+        const nr = clamp(r + dy, 0, navRows.length - 1);
+        if (nr !== r) {                       // keep the column under the current tile
+          const x = menuFocus.position.x; let bd = 1e9;
+          navRows[nr].forEach((t, i) => { const d = Math.abs(t.position.x - x); if (d < bd) { bd = d; c = i; } });
+          r = nr;
+        }
+      }
+      if (dx) c = clamp(c + dx, 0, navRows[r].length - 1);
+      const t = navRows[r][c];
+      if (t !== menuFocus) { setMenuFocus(t); sfx('tick'); buzzHand(null, .12, 12); }
+    }
+    /* pointing at the panel background snaps to the closest button, so aiming doesn't need to be exact */
+    const _mp = new THREE.Vector3();
+    function nearestTile(worldPoint) {
+      _mp.copy(worldPoint); menu.worldToLocal(_mp);
+      let best = null, bd = .14;
+      for (const t of menuTiles) { const d = Math.hypot(t.position.x - _mp.x, t.position.y - _mp.y); if (d < bd) { bd = d; best = t; } }
+      return best;
+    }
+    function activateFocused() { if (menuFocus) doXRAction({ type: 'ui', obj: menuFocus }); }
+    function openMenu() {
+      if (!inXR || state !== 'playing') return;
+      refreshMenu();
+      const c = headCam(); rig.updateMatrixWorld(true);
+      const head = new THREE.Vector3(); c.getWorldPosition(head); c.getWorldQuaternion(_hq);
+      /* open where the controllers already point (~75 cm out), so the laser lands on the panel with no aiming;
+         fall back to straight in front of the eyes */
+      const anchor = new THREE.Vector3(); let n = 0;
+      for (const p of pointers.values()) {
+        if (!p.group.visible || p.src.targetRayMode !== 'tracked-pointer') continue;
+        p.group.updateWorldMatrix(true, false);
+        const o = new THREE.Vector3().setFromMatrixPosition(p.group.matrixWorld);
+        const d = new THREE.Vector3(0, 0, -1).transformDirection(p.group.matrixWorld);
+        anchor.add(o.addScaledVector(d, .75)); n++;
+      }
+      if (n) anchor.divideScalar(n);
+      const yaw = yawOf(_hq);
+      let dx = anchor.x - head.x, dz = anchor.z - head.z, dist = Math.hypot(dx, dz);
+      if (!n || dist < .2) { dx = -Math.sin(yaw); dz = -Math.cos(yaw); dist = 1; anchor.y = head.y - .15; }
+      const D = clamp(dist, .6, .85);
+      anchor.set(head.x + dx / dist * D, clamp(anchor.y, head.y - .45, head.y + .05), head.z + dz / dist * D);
+      const faceYaw = Math.atan2(head.x - anchor.x, head.z - anchor.z);
+      const tilt = -Math.atan2(head.y - anchor.y, D);
+      rig.worldToLocal(anchor);
+      menu.position.copy(anchor);
+      menu.rotation.set(tilt, angDiff(0, faceYaw - player.yaw), 0, 'YXZ');
+      menu.visible = true; menuNavReady = false; menuNavHold = 0; player.vel = 0; player.turnVel = 0;
+      for (const p of pointers.values()) p.menuTile = undefined;
+      setMenuFocus(null, false); setMenuFocus(navRows[1][0], false);
+      sfx('click'); buzzHand(null, .2, 20); statusT = 0;
+    }
+    function closeMenu() { if (!menu.visible) return; menu.visible = false; setMenuFocus(null, false); statusT = 0; }
+    function toggleMenu() { menu.visible ? closeMenu() : openMenu(); }
+    let teleporting = false;
+    function teleport(s) {
+      if (state !== 'playing' || teleporting) return;
+      stopAuto(); sfx('tele');
+      if (inXR) {
+        /* fade out, move the head to the section with the cart in front, fade in */
+        xrBlink(() => { if (state === 'playing') { recenterXR(s.x, s.z, s.yaw); toast(`${s.icon} ${s.name}`); } });
+        return;
+      }
+      const go = () => { rig.position.set(s.x, 0, s.z); player.yaw = s.yaw; player.vel = 0; setPitch(-.28); headYawTo(0, 1); toast(`${s.icon} ${s.name}`); };
+      teleporting = true; $('#fade').style.opacity = 1;
+      setTimeout(() => { if (state === 'playing') go(); $('#fade').style.opacity = 0; teleporting = false; }, 230);
+    }
+
+    /* ============================================================
+       Input — desktop / mobile
+       ============================================================ */
+    const cvs = sceneEl.canvas;
+    const mouse = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
+    let drag = null, hovered = null, hoveredTooFar = null;
+    function setNDC(e) { const r = cvs.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); }
+    function setRayFromMouse(r) {
+      if (!inXR) { r.setFromCamera(mouse, sceneEl.camera); return; }
+      const xrCam = renderer.xr.getCamera(), cams = xrCam.cameras;
+      if (cams && cams.length) {
+        const w = cvs.width || 1;
+        let c = cams[0], nx = mouse.x;
+        if (cams.length > 1 && cams[0].viewport && cams[0].viewport.width < w * .75) {
+          c = mouse.x < 0 ? cams[0] : cams[1];
+          nx = mouse.x < 0 ? mouse.x * 2 + 1 : mouse.x * 2 - 1;
+        }
+        r.setFromCamera({ x: nx, y: mouse.y }, c);
+      } else r.setFromCamera(mouse, xrCam);
+    }
+    function raycastPick() {
+      setRayFromMouse(ray);
+      const hits = ray.intersectObjects(pickMeshes, false);
+      return hits.length ? hits[0].object.userData.root : null;
+    }
+    /* everything a pointer can hit in XR */
+    function isShown(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+    function xrTargets() {
+      const t = uiMeshes.filter(isShown);
+      for (const b of menuBlockers) if (isShown(b)) t.push(b);
+      if (board.visible) t.push(board);
+      if (state === 'playing' && !menu.visible) t.push(...pickMeshes);
+      return t;
+    }
+    function xrHitTest(rc) {
+      const hits = rc.intersectObjects(xrTargets(), false);
+      if (!hits.length) return null;
+      const hh = hits[0], o = hh.object, base = { point: hh.point, dist: hh.distance };
+      if (o.userData.ui) return { type: 'ui', obj: o, ...base };
+      if (o.userData.block) return { type: 'block', obj: o, ...base };
+      if (o.userData.board) return { type: 'board', obj: o, ...base };
+      return { type: 'pick', obj: o.userData.root, ...base };
+    }
+    function pressFX(o) {
+      o.scale.setScalar(.86);
+      setTimeout(() => o.scale.setScalar(uiRestScale(o)), 120);
+    }
+    function doXRAction(h) {
+      if (h.type === 'block') return;
+      if (h.type === 'ui') { sfx('click'); pressFX(h.obj); h.obj.userData.action(); if (menu.visible) refreshMenu(); statusT = 0; }
+      else if (h.type === 'board') resetGame(false);
+      else if (state === 'playing') { stopAuto(); tryPick(h.obj, true); }
+    }
+    cvs.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; setNDC(e); });
+    cvs.addEventListener('pointermove', e => {
+      setNDC(e);
+      const tip = $('#tip'); tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px';
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+        if (drag.moved > 6) stopAuto();
+        if (inXR && (state === 'playing' || state === 'done')) {
+          setXrView(xrYaw + dx * .003, xrPitch + dy * .003);
+        }
+      }
+    });
+    cvs.addEventListener('pointerup', e => {
+      if (drag && drag.moved < 7) {
+        setNDC(e);
+        if (inXR) {
+          setRayFromMouse(ray); ray.far = Infinity;
+          const h = xrHitTest(ray);
+          if (h) doXRAction(h);
+        } else if (state === 'playing') {
+          const h = raycastPick(); if (h) { stopAuto(); tryPick(h); }
+        }
+      }
+      drag = null;
+    });
+    addEventListener('pointerup', () => { drag = null; });
+    addEventListener('pointercancel', () => { drag = null; });
+    cvs.addEventListener('pointerleave', () => { mouse.set(9, 9); });
+    addEventListener('keydown', e => {
+      const k = e.key.toLowerCase(); keys[k] = true;
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (inXR && menu.visible) {
+        const nav = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] }[k];
+        if (nav) { navMenu(nav[0], nav[1]); e.preventDefault(); return; }
+        if (!e.repeat && (k === 'enter' || k === ' ')) { activateFocused(); e.preventDefault(); return; }
+        if (!e.repeat && (k === 'escape' || k === 'q' || k === 'backspace')) { closeMenu(); return; }
+        return;
+      }
+      if (!e.repeat && inXR) {
+        if (k === 'escape') { endXR(); return; }
+        if (k === 'v') recenterXR();
+        if (k === 'k') toggleComfort();
+        if (k === 'q') toggleMenu();
+        if (k === 'h' && iwerDevice) toggleIWERInput();
+      }
+      if (state !== 'playing') return;
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { clearTimeout(demoT); stopAuto(); }
+      if (!e.repeat) {
+        if (k === 'l') toggleList(); if (k === 'p') toggleAuto();
+        if (k === 'c') goCheckout(); if (k === 'z') undoLast(); if (k === 'm') { muted = !muted; toast(muted ? '🔇 Sound off' : '🔊 Sound on'); }
+      }
+    });
+    addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+    document.querySelectorAll('#dpad div, #arPad div').forEach(d => {
+      const k = d.dataset.k;
+      d.addEventListener('pointerdown', e => { e.preventDefault(); dpad[k] = true; stopAuto(); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => d.addEventListener(ev, () => dpad[k] = false));
+    });
+    function toggleList() { if (inXR) clip.visible = !clip.visible; else $('#listPanel').classList.toggle('closed'); }
+    function goCheckout() { if (state !== 'playing') return; if (inCheckoutZone()) startScan(); else if (!cartItems.length) { toast('Your cart is empty — grab some items first!', 'bad'); sfx('err'); } else { startAuto(true); toast('🧾 Driving to the checkout…'); } }
+    function toggleComfort() {
+      settings.comfort = !settings.comfort;
+      $('#deskComfort').textContent = 'Comfort: ' + (settings.comfort ? 'on' : 'off');
+      toast(settings.comfort ? '🌀 Comfort on: snap turns, vignette, blink autopilot' : '🌀 Comfort off: smooth turning and driving');
+      if (auto.on) autoNext();
+    }
+    $('#btnList').onclick = toggleList;
+    $('#btnUndo').onclick = undoLast;
+    $('#btnAuto').onclick = toggleAuto;
+    $('#btnCheck').onclick = goCheckout;
+    $('#deskExit').onclick = () => endXR();
+    $('#deskRecenter').onclick = () => recenterXR();
+    $('#deskMenu').onclick = () => toggleMenu();
+    $('#deskView').onclick = () => resetView();
+    $('#deskComfort').onclick = () => toggleComfort();
+    $('#deskInput').onclick = () => toggleIWERInput();
+    /* AR handheld overlay buttons; beforexrselect stops a button tap from also counting as a world tap */
+    $('#arOverlay').addEventListener('beforexrselect', e => { if (e.target.closest('button,[data-k]')) e.preventDefault(); });
+    document.querySelectorAll('#arBtns button').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.a;
+      if (a === 'undo') undoLast(); else if (a === 'auto') toggleAuto(); else if (a === 'check') goCheckout(); else if (a === 'exit') endXR();
+    }));
+
+    /* ============================================================
+       Input — WebXR (target-ray pointers, gamepad polling, select)
+       Uses the standard XRInputSource API, so it works the same for
+       Quest controllers, hand tracking (pinch), gaze and phone-AR taps.
+       ============================================================ */
+    const pointers = new Map();
+    const lineMatIdle = new THREE.MeshBasicMaterial({ color: 0x22dd55, transparent: true, opacity: .7, depthWrite: false, toneMapped: false });
+    const lineMatHit = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: .9, depthWrite: false, toneMapped: false });
+    const lineGeo = new THREE.CylinderGeometry(.0022, .0022, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.5);
+    const reticleGeo = new THREE.RingGeometry(.011, .02, 24);
+    const pinchGeo = new THREE.SphereGeometry(.011, 12, 10);
+    const _m4 = new THREE.Matrix4(), _ro = new THREE.Vector3(), _rd = new THREE.Vector3(), _xrRay = new THREE.Raycaster();
+    const _th = new THREE.Vector3(), _ix = new THREE.Vector3(), _pm = new THREE.Vector3(), _np = new THREE.Vector3();
+    function getPointer(src) {
+      let p = pointers.get(src); if (p) return p;
+      const group = new THREE.Group(); group.matrixAutoUpdate = false; xrOffset.add(group);
+      const line = new THREE.Mesh(lineGeo, lineMatIdle); line.frustumCulled = false; line.renderOrder = 10; group.add(line);
+      line.visible = src.targetRayMode === 'tracked-pointer';
+      const ret = new THREE.Mesh(reticleGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthTest: false, toneMapped: false, side: THREE.DoubleSide }));
+      ret.renderOrder = 11; ret.visible = false; scene.add(ret);
+      const pinchDot = new THREE.Mesh(pinchGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: .85, depthTest: false, toneMapped: false }));
+      pinchDot.renderOrder = 12; pinchDot.visible = false; scene.add(pinchDot);
+      p = { src, group, line, ret, pinchDot, hitObj: null, pinching: false, lastSelect: 0 }; pointers.set(src, p); return p;
+    }
+    function dropPointer(src) {
+      const p = pointers.get(src); if (!p) return;
+      xrOffset.remove(p.group); scene.remove(p.ret); p.ret.material.dispose(); scene.remove(p.pinchDot); p.pinchDot.material.dispose(); pointers.delete(src); padPrev.delete(src);
+    }
+    function nearPinchTarget(pt) {
+      let best = null, bd = .12;
+      for (const m of uiMeshes) {
+        if (!isShown(m)) continue;
+        m.getWorldPosition(_np); const d = _np.distanceTo(pt);
+        if (d < bd) { bd = d; best = { type: 'ui', obj: m, dist: d, point: pt.clone() }; }
+      }
+      if (best) return best;
+      if (state === 'playing') {
+        bd = .26;
+        for (const r of pickables) {
+          if (r.userData.restock < .5) continue;
+          r.getWorldPosition(_np); const d = _np.distanceTo(pt);
+          if (d < bd) { bd = d; best = { type: 'pick', obj: r, dist: d, point: pt.clone() }; }
+        }
+      }
+      return best;
+    }
+    function clearPointers() { for (const s of [...pointers.keys()]) dropPointer(s); }
+    /* XR poses are in the reference space, which is the local space of #xrHeadOffset */
+    /* stick aim: extra yaw/pitch added to a controller's laser, steered with the right thumbstick */
+    const aimOff = { left: { yaw: 0, pitch: 0 }, right: { yaw: 0, pitch: 0 } };
+    const _aimM = new THREE.Matrix4(), _aimE = new THREE.Euler(0, 0, 0, 'YXZ');
+    function aimMatrix(src) {
+      const a = aimOff[src?.handedness];
+      if (!a || (!a.yaw && !a.pitch)) return _aimM.identity();
+      return _aimM.makeRotationFromEuler(_aimE.set(a.pitch, a.yaw, 0, 'YXZ'));
+    }
+    function rayFromPose(pose, rc, far = 4.3, src = null) {
+      _m4.fromArray(pose.transform.matrix);
+      if (src) _m4.multiply(aimMatrix(src));
+      xrOffset.updateWorldMatrix(true, false);
+      _m4.premultiply(xrOffset.matrixWorld);
+      _ro.setFromMatrixPosition(_m4); _rd.set(0, 0, -1).transformDirection(_m4);
+      rc.set(_ro, _rd); rc.near = 0; rc.far = far;
+    }
+    let xrHover = { now: new Set(), label: null, tipRoot: null };
+    function updatePointers(headPos) {
+      const out = { now: new Set(), label: null, tipRoot: null };
+      const frame = sceneEl.frame || renderer.xr.getFrame?.(), ref = renderer.xr.getReferenceSpace();
+      if (!frame || !ref || !activeSession) return out;
+      const seen = new Set();
+      for (const src of activeSession.inputSources) {
+        if (src.targetRayMode === 'screen') continue;      // transient phone taps: handled on select only
+        seen.add(src);
+        const p = getPointer(src);
+        const pose = frame.getPose(src.targetRaySpace, ref);
+        if (!pose) { p.group.visible = false; p.ret.visible = false; p.pinchDot.visible = false; continue; }
+        p.group.visible = true; p.group.matrix.fromArray(pose.transform.matrix).multiply(aimMatrix(src)); p.group.matrixWorldNeedsUpdate = true;
+        rayFromPose(pose, _xrRay, 4.3, src);
+        /* direct touch: fingertip (hand tracking) or controller tip pressed into a button */
+        const tip = pokePoint(src, frame, ref);
+        const poked = tip ? pokeTest(tip) : null;
+        if (poked && p.poked !== poked) { p.poked = poked; buzzSrc(src, .6, 30); doXRAction({ type: 'ui', obj: poked }); }
+        else if (!poked) p.poked = null;
+        const h = xrHitTest(_xrRay);
+        let pinchNear = null;
+        /* tracked-hand pinch indicator + fallback pinch-select when XRHand joints pinch */
+        if (src.hand && frame.getJointPose) {
+          const jt = src.hand.get('thumb-tip'), ji = src.hand.get('index-finger-tip');
+          const pt = jt && frame.getJointPose(jt, ref), pi = ji && frame.getJointPose(ji, ref);
+          if (pt && pi) {
+            xrOffset.updateWorldMatrix(true, false);
+            _th.set(pt.transform.position.x, pt.transform.position.y, pt.transform.position.z).applyMatrix4(xrOffset.matrixWorld);
+            _ix.set(pi.transform.position.x, pi.transform.position.y, pi.transform.position.z).applyMatrix4(xrOffset.matrixWorld);
+            const pd = _th.distanceTo(_ix);
+            _pm.copy(_th).add(_ix).multiplyScalar(.5);
+            pinchNear = h || nearPinchTarget(_pm);
+            p.pinchDot.visible = true; p.pinchDot.position.copy(_pm);
+            p.pinchDot.material.color.setHex(pd < .025 ? 0xfde047 : 0x38bdf8);
+            p.pinchDot.scale.setScalar(pd < .025 ? .7 : 1);
+            if (!p.pinching && pd < .022) {
+              p.pinching = true;
+              if (performance.now() - p.lastSelect > 140) {
+                p.lastSelect = performance.now();
+                if (state === 'intro' || state === 'entering') {
+                  startNow(false);
+                } else if (menu.visible) {
+                  if (pinchNear && pinchNear.type === 'ui') doXRAction(pinchNear);
+                  else if (pinchNear && pinchNear.type === 'block') { const t = menuFocus || nearestTile(pinchNear.point); if (t) doXRAction({ type: 'ui', obj: t }); }
+                } else if (pinchNear) {
+                  doXRAction(pinchNear);
+                }
+              }
+            } else if (p.pinching && pd > .036) {
+              p.pinching = false;
+            }
+          } else { p.pinchDot.visible = false; }
+        } else { p.pinchDot.visible = false; }
+        const hShow = h || pinchNear;
+        p.line.visible = src.targetRayMode === 'tracked-pointer' && !(h && h.dist < .06);
+        const onUI = h && (h.type === 'ui' || h.type === 'block');
+        const bw = onUI ? 2.2 : 1;
+        p.line.scale.set(bw, bw, h ? Math.max(.02, h.dist - .01) : 4.3);
+        p.ret.scale.setScalar(onUI ? 1.5 : 1);
+        p.line.material = h ? lineMatHit : lineMatIdle;
+        if (h) { p.ret.visible = true; p.ret.position.copy(h.point); p.ret.lookAt(headPos); } else p.ret.visible = false;
+        if (!hShow || (hShow.type !== 'ui' && hShow.type !== 'block')) p.menuTile = null;
+        const hitObj = hShow ? hShow.obj : null;
+        if (hitObj !== p.hitObj) { p.hitObj = hitObj; if (hitObj) buzzSrc(src, .12, 12); }
+        if (!hShow) continue;
+        if (hShow.type === 'pick') { out.now.add(hShow.obj); out.tipRoot = hShow.obj; const c = CATALOG[hShow.obj.userData.key]; out.label = `${c.icon} ${c.name} ${money(c.price)} — ${src.hand ? 'pinch to grab' : 'pull the trigger'}`; }
+        else if (hShow.type === 'ui' && !menuTiles.includes(hShow.obj)) { out.now.add(hShow.obj); out.label = hShow.obj.userData.label; }
+        if (menu.visible) {
+          /* the tile under (or nearest to) this laser; it only grabs the focus when the laser moves onto a
+             different tile, so the stick can move the focus without the laser instantly pulling it back */
+          const t = hShow.type === 'ui' && menuTiles.includes(hShow.obj) ? hShow.obj : hShow.type === 'block' ? nearestTile(hShow.point) : null;
+          if (t !== p.menuTile) { p.menuTile = t; if (t) { setMenuFocus(t, false); buzzSrc(src, .1, 10); } }
+          if (menuFocus) out.label = menuFocus.userData.label;
+        }
+        else if (hShow.type === 'board') out.label = 'Pull the trigger to shop again';
+      }
+      for (const s of [...pointers.keys()]) if (!seen.has(s)) dropPointer(s);
+      return out;
+    }
+    const _pk = new THREE.Vector3(), _pl = new THREE.Vector3();
+    function pokePoint(src, frame, ref) {
+      if (src.hand && frame.getJointPose) {
+        const j = src.hand.get('index-finger-tip'), jp = j && frame.getJointPose(j, ref);
+        if (!jp) return null;
+        const t = jp.transform.position; _pk.set(t.x, t.y, t.z);
+      } else _pk.copy(_ro);   // controller: the tip of the target ray
+      xrOffset.updateWorldMatrix(true, false);
+      if (src.hand) _pk.applyMatrix4(xrOffset.matrixWorld);
+      return _pk;
+    }
+    function pokeTest(pt) {
+      for (const m of uiMeshes) {
+        if (!isShown(m)) continue;
+        _pl.copy(pt); m.worldToLocal(_pl);
+        if (Math.abs(_pl.z) > .025) continue;
+        const g = m.geometry.parameters;
+        if (g.radius !== undefined ? Math.hypot(_pl.x, _pl.y) < g.radius * 1.1 : Math.abs(_pl.x) < g.width / 2 && Math.abs(_pl.y) < g.height / 2) return m;
+      }
+      return null;
+    }
+    function onXRSelectStart(ev) {
+      initAudio();
+      const ptr = pointers.get(ev.inputSource);
+      if (ptr) ptr.lastSelect = performance.now();
+      if (state === 'intro' || state === 'entering') { startNow(false); return; }
+      const ref = renderer.xr.getReferenceSpace();
+      const pose = ev.frame && ref ? ev.frame.getPose(ev.inputSource.targetRaySpace, ref) : null;
+      if (!pose) return;
+      rayFromPose(pose, _xrRay, ev.inputSource.targetRayMode === 'screen' ? 6 : 4.3, ev.inputSource);
+      let h = xrHitTest(_xrRay);
+      if (!h && ev.inputSource.hand && ev.frame.getJointPose) {
+        const jt = ev.inputSource.hand.get('thumb-tip'), ji = ev.inputSource.hand.get('index-finger-tip');
+        const pt = jt && ev.frame.getJointPose(jt, ref), pi = ji && ev.frame.getJointPose(ji, ref);
+        if (pt && pi) {
+          xrOffset.updateWorldMatrix(true, false);
+          _th.set(pt.transform.position.x, pt.transform.position.y, pt.transform.position.z).applyMatrix4(xrOffset.matrixWorld);
+          _ix.set(pi.transform.position.x, pi.transform.position.y, pi.transform.position.z).applyMatrix4(xrOffset.matrixWorld);
+          h = nearPinchTarget(_pm.copy(_th).add(_ix).multiplyScalar(.5));
+        }
+      }
+      if (menu.visible) {
+        if (h && h.type === 'ui') { buzzSrc(ev.inputSource, .5, 50); doXRAction(h); }
+        else if (h && h.type === 'block') { const t = menuFocus || nearestTile(h.point); if (t) { buzzSrc(ev.inputSource, .5, 50); doXRAction({ type: 'ui', obj: t }); } }
+        return;
+      }
+      if (!h) return;
+      buzzSrc(ev.inputSource, .5, 50);
+      doXRAction(h);
+    }
+    const lookCurve = v => { const a = Math.abs(v); if (a < .12) return 0; const n = (a - .12) / .88; return Math.sign(v) * (n * .55 + n * n * .45); };
+    let lookSnapReady = true;
+    function updateLook(dt) {
+      if (xrPaused) return;
+      const lx = lookCurve(xin.lx), ly = lookCurve(xin.ly);
+      if (settings.comfort) {
+        /* comfort: horizontal look snaps in 30° steps, vertical stays smooth */
+        if (Math.abs(xin.lx) > .6 && lookSnapReady) { setXrView(xrYaw - Math.sign(xin.lx) * Math.PI / 6, xrPitch); lookSnapReady = false; }
+        else if (Math.abs(xin.lx) < .3) lookSnapReady = true;
+        lookVelX = 0;
+      } else lookVelX += (-lx * 2.2 - lookVelX) * Math.min(1, dt * (lx ? 8 : 12));
+      lookVelY += (-ly * 1.5 - lookVelY) * Math.min(1, dt * (ly ? 8 : 12));
+      if (Math.abs(lookVelX) < .002) lookVelX = 0;
+      if (Math.abs(lookVelY) < .002) lookVelY = 0;
+      if (lookVelX || lookVelY) setXrView(xrYaw + lookVelX * dt, xrPitch + lookVelY * dt);
+    }
+    function resetView() { setXrView(0, 0); lookVelX = lookVelY = 0; toast('👀 View reset to the cart'); }
+    /* gamepad polling (xr-standard mapping): axes 2/3 thumbstick, 1 grip, 3 stick click, 4 A/X, 5 B/Y */
+    const padPrev = new Map();
+    function pollXRInput(dt = .016) {
+      xin.lx = xin.ly = xin.rx = xin.ry = 0;
+      if (!activeSession) return;
+      for (const src of activeSession.inputSources) {
+        const gp = src.gamepad, h = src.handedness;
+        if (!gp || (h !== 'left' && h !== 'right')) continue;
+        const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
+        const side = h === 'left' ? 'l' : 'r';
+        xin[side + 'x'] = ax[0] || 0; xin[side + 'y'] = ax[1] || 0;
+        const now = gp.buttons.map(b => !!b && b.pressed), prev = padPrev.get(src) || [];
+        const edge = i => now[i] && !prev[i];
+        padPrev.set(src, now);
+        if (menu.visible) {                    // menu mode: A/X select, B/Y close
+          if (edge(4)) activateFocused();
+          else if (edge(5)) closeMenu();
+          continue;
+        }
+        if (edge(1)) undoLast();
+        if (edge(3)) { if (h === 'left') resetView(); else { recenterXR(); toast('🎯 Cart recentered'); } }
+        if (edge(4)) { if (state === 'done') resetGame(false); else toggleAuto(); }
+        if (edge(5)) { if (h === 'left') toggleMenu(); else goCheckout(); }
+      }
+      if (menu.visible) {
+        /* right stick steps the yellow focus (hold to repeat); left stick still looks / aims the lasers */
+        const ax = xin.rx, ay = xin.ry;
+        const mag = Math.max(Math.abs(ax), Math.abs(ay));
+        const step = () => { if (Math.abs(ax) > Math.abs(ay)) navMenu(Math.sign(ax), 0); else navMenu(0, Math.sign(ay)); };
+        if (mag < .3) { menuNavReady = true; menuNavHold = 0; }
+        else if (mag > .5) {
+          if (menuNavReady) { menuNavReady = false; step(); menuNavHold = .4; }          // first step right away
+          else if ((menuNavHold -= dt) <= 0) { step(); menuNavHold = .17; }            // holding repeats
+        }
+        xin.rx = xin.ry = 0;   // don't push the cart while choosing
+        return;
+      }
+      if (auto.on && Math.hypot(xin.rx, xin.ry) > .5) { stopAuto(); toast('🕹️ You are driving'); }
+    }
+    /* A-Frame's laser-controls re-enables its own laser on connect; keep it off, our pointer draws the beam */
+    for (const el of [handL, handR]) el.addEventListener('controllerconnected', () => setTimeout(() => el.setAttribute('raycaster', { showLine: false, enabled: false }), 0));
+
+    /* enter / exit VR & AR */
+    function onXRVisibility() {
+      xrPaused = !!activeSession && activeSession.visibilityState !== 'visible';
+      statusT = 0;
+    }
+    function onRefReset() { pendingRecenter = .1; }
+    sceneEl.addEventListener('enter-vr', () => {
+      inXR = true; inAR = sceneEl.is('ar-mode');
+      document.body.classList.add('xr'); initAudio();
+      ui.visible = true; cart.userData.hands.visible = false;
+      clip.visible = true; clip.position.set(-.48, 1.48, -.58); clip.rotation.set(-.05, .28, 0, 'YXZ'); clip.scale.setScalar(1.65);
+      activeSession = sceneEl.xrSession || renderer.xr.getSession();
+      activeSession?.addEventListener('selectstart', onXRSelectStart);
+      activeSession?.addEventListener('visibilitychange', onXRVisibility);
+      renderer.xr.getReferenceSpace()?.addEventListener?.('reset', onRefReset);
+      /* the headset drives the camera now: clear the desktop camera offset */
+      camEl.object3D.position.set(0, 0, 0); camEl.object3D.rotation.set(0, 0, 0);
+      camEl.object3D.matrixAutoUpdate = false; camEl.object3D.updateMatrix();
+      setXrPitch(0);
+      if (inAR) { shell.visible = false; ceiling.visible = false; scene.background = null; arFloor.visible = true; }
+      setShadowRes(1024);
+      if (state === 'intro' || state === 'entering') startNow(false);
+      if (state === 'done') { board.visible = true; ui.visible = false; clip.visible = false; }
+      pendingRecenter = .35;   // once the first head pose arrives, put the head right behind the cart handle
+      lastYawForVig = player.yaw; onXRVisibility();
+      drawStatus();
+      toast(inAR ? '📱 AR mode — the store is placed around you' : '🥽 VR mode — left stick looks and aims, right stick walks, trigger grabs', 'good');
+    });
+    sceneEl.addEventListener('exit-vr', () => {
+      activeSession?.removeEventListener('selectstart', onXRSelectStart);
+      activeSession?.removeEventListener('visibilitychange', onXRVisibility);
+      activeSession = null;
+      if (xrFade.cb) { const f = xrFade.cb; xrFade.cb = null; f(); }
+      xrFade.v = xrFade.target = 0; comfortMat.uniforms.uFade.value = 0; comfortMesh.visible = false; vignette = 0;
+      teleporting = false; xrPaused = false; pendingRecenter = 0; headWallFade = 0;
+      clearPointers(); tip3d.visible = false; closeMenu();
+      inXR = inAR = false; document.body.classList.remove('xr', 'xr-overlay');
+      ui.visible = false; cart.userData.hands.visible = true; board.visible = false;
+      clip.visible = true; clip.position.set(-.36, 1.1, .5); clip.rotation.set(-.75, .55, 0, 'YXZ'); clip.scale.setScalar(1);
+      shell.visible = true; ceiling.visible = state !== 'intro'; scene.background = SKY; arFloor.visible = false;
+      for (const k of ['lx', 'ly', 'rx', 'ry']) xin[k] = 0; xin.snapReady = true;
+      xrBaseY = -1.6; xrOffset.position.set(0, -1.6, 0); xrOffset.rotation.set(0, 0, 0);
+      camEl.object3D.position.set(0, 1.6, .3); camEl.object3D.matrixAutoUpdate = true;
+      renderer.shadowMap.autoUpdate = true; setShadowRes(DESK_SHADOW);
+      setXrView(0, 0); lookVelX = lookVelY = 0; setPitch(-.3);
+      if (state === 'done') $('#results').classList.remove('hidden');
+      syncXRButtons();
+    });
+
+    /* ============================================================
+       Meta IWER (Immersive Web Emulation Runtime) built-in fallback
+       Loads iwer + @iwer/devui + @iwer/sem when native WebXR isn't present,
+       so VR, AR and tracked-hand pinch work without a Chrome extension.
+       ============================================================ */
+    let iwerDevice = null, iwerDevUI = null, iwerLoading = false;
+    function updateDeskInputBtn() {
+      const btn = $('#deskInput');
+      if (!btn || !iwerDevice) return;
+      const hand = iwerDevice.primaryInputMode === 'hand';
+      btn.textContent = hand ? '🎮 Sticks' : '🖐 Hands';
+      btn.title = hand ? 'Switch IWER to Quest controllers (H)' : 'Switch IWER to tracked hands with pinch (H)';
+    }
+    function toggleIWERInput() {
+      if (!iwerDevice) return;
+      const next = iwerDevice.primaryInputMode === 'hand' ? 'controller' : 'hand';
+      iwerDevice.primaryInputMode = next;
+      updateDeskInputBtn();
+      toast(next === 'hand' ? '🖐 Tracked hands active — use pinch to grab' : '🎮 Quest controllers active', 'good');
+    }
+    async function loadPkg(pkg) {
+      const urls = [
+        `https://cdn.jsdelivr.net/npm/${pkg}/+esm`,
+        `https://esm.sh/${pkg}`,
+        `https://esm.unpkg.com/${pkg}`,
+      ];
+      let lastErr = null;
+      for (const u of urls) {
+        try { return await import(u); } catch (e) { lastErr = e; }
+      }
+      throw lastErr;
+    }
+    async function installIWER(force = false) {
+      if (iwerDevice || iwerLoading) return iwerDevice;
+      iwerLoading = true;
+      try {
+        if (!force && navigator.xr) {
+          const [v, a] = await Promise.all([
+            navigator.xr.isSessionSupported('immersive-vr').catch(() => false),
+            navigator.xr.isSessionSupported('immersive-ar').catch(() => false),
+          ]);
+          if (v || a) return null;
+        }
+        const [{ XRDevice, metaQuest3 }, { DevUI }] = await Promise.all([loadPkg('iwer'), loadPkg('@iwer/devui')]);
+        const dev = new XRDevice(metaQuest3);
+        try { dev.installRuntime({ forceInstall: true }); } catch (_) { dev.installRuntime(); }
+        try {
+          const { SyntheticEnvironmentModule } = await loadPkg('@iwer/sem');
+          const sem = new SyntheticEnvironmentModule();
+          dev.installSyntheticEnvironmentModule(sem);
+          await (sem.loadDefaultEnvironment ? sem : dev.sem).loadDefaultEnvironment('living_room');
+        } catch (_) { /* optional mixed-reality room */ }
+        iwerDevUI = new DevUI(dev);
+        iwerDevice = dev;
+        const inpBtn = $('#deskInput');
+        if (inpBtn) { inpBtn.classList.remove('hidden'); updateDeskInputBtn(); }
+        await syncXRButtons();
+        return dev;
+      } catch (err) {
+        console.warn('Built-in IWER setup skipped:', err);
+        return null;
+      } finally {
+        iwerLoading = false;
+      }
+    }
+
+    let xrSyncBusy = false, xrDevBound = null, xrStarting = false;
+    async function syncXRButtons() {
+      if (inXR || xrSyncBusy) return;
+      xrSyncBusy = true;
+      try {
+        const xr = navigator.xr;
+        if (xr && xrDevBound !== xr) { xrDevBound = xr; xr.addEventListener?.('devicechange', syncXRButtons); }
+        const [vrOk, arOk] = xr ? await Promise.all([
+          xr.isSessionSupported('immersive-vr').catch(() => false),
+          xr.isSessionSupported('immersive-ar').catch(() => false),
+        ]) : [false, false];
+        $('#btnVR').classList.toggle('hidden', !vrOk);
+        $('#btnAR').classList.toggle('hidden', !arOk);
+        const anyVis = vrOk || arOk;
+        $('#xrHint').classList.toggle('hidden', !anyVis);
+        if (anyVis) $('#xrHint').textContent = vrOk && arOk ? '🥽 VR / AR buttons ↘' : vrOk ? '🥽 VR button ↘' : '📱 AR button ↘';
+      } finally {
+        xrSyncBusy = false;
+      }
+    }
+    function endXR() { try { activeSession?.end(); } catch (_) { } }
+    function enterXR(mode) {
+      if (inXR || xrStarting || sceneEl.is('vr-mode')) return;
+      if (!navigator.xr) { toast('WebXR is not available in this browser', 'bad'); return; }
+      initAudio();
+      const sessionMode = mode === 'ar' ? 'immersive-ar' : 'immersive-vr';
+      const init = { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'hit-test'] };
+      if (mode === 'ar' && isCoarse) { init.optionalFeatures.push('dom-overlay'); init.domOverlay = { root: $('#arOverlay') }; document.body.classList.add('xr-overlay'); }
+      xrStarting = true;
+      navigator.xr.requestSession(sessionMode, init).then(async sess => {
+        try {
+          /* probe the floor-level space up front instead of failing inside setSession and retrying */
+          let refType = 'local-floor';
+          try { await sess.requestReferenceSpace('local-floor'); } catch (_) { refType = 'local'; }
+          xrBaseY = refType === 'local' ? 0 : -1.6;   // 'local' has its origin at the eyes, so lift nothing
+          xrOffset.position.set(0, xrBaseY, 0); xrOffset.rotation.set(0, 0, 0);
+          renderer.xr.enabled = true;
+          renderer.xr.setReferenceSpaceType(refType);
+          /* A-Frame's tracked-controls ask for this space type; keep it in sync or controllers won't track */
+          if (sceneEl.systems.webxr) sceneEl.systems.webxr.sessionReferenceSpaceType = refType;
+          await renderer.xr.setSession(sess);
+          try { renderer.xr.setFoveation(1); } catch (_) { }
+          if (sess.updateTargetFrameRate && sess.supportedFrameRates?.length) {
+            const best = Math.max(...sess.supportedFrameRates); if (best <= 90) sess.updateTargetFrameRate(best).catch(() => { });
+          }
+          sceneEl.xrSession = sess;
+          document.body.classList.toggle('xr-overlay', mode === 'ar' && isCoarse && !!sess.domOverlayState);
+          if (mode === 'ar') sceneEl.addState('ar-mode');
+          sceneEl.addState('vr-mode');
+          sess.addEventListener('end', () => {
+            sceneEl.removeState('vr-mode');
+            sceneEl.removeState('ar-mode');
+            sceneEl.xrSession = null;
+            sceneEl.emit('exit-vr', { target: sceneEl });
+          }, { once: true });
+          sceneEl.emit('enter-vr', { target: sceneEl });
+        } catch (err) {
+          document.body.classList.remove('xr-overlay');
+          sess.end?.().catch(() => { });
+          throw err;
+        } finally {
+          xrStarting = false;
+        }
+      }).catch(err => {
+        xrStarting = false; document.body.classList.remove('xr-overlay');
+        console.error('XR start failed:', err);
+        toast('Could not enter ' + mode.toUpperCase() + ': ' + (err?.message || 'session error'), 'bad');
+      });
+    }
+    $('#btnVR').onclick = () => enterXR('vr');
+    $('#btnAR').onclick = () => enterXR('ar');
+    addEventListener('focus', syncXRButtons);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncXRButtons(); });
+    syncXRButtons();
+    if (new URLSearchParams(location.search).get('iwer') === '1') installIWER(true);
+    else setTimeout(() => { if (!inXR && !iwerDevice) installIWER(false); }, 400);
+    [250, 800, 2000, 4000].forEach(ms => setTimeout(syncXRButtons, ms));
+
+    /* ============================================================
+       Start / intro
+       ============================================================ */
+    let introT = 0, trans = null, pendingDemo = false;
+    function begin(demo) {
+      initAudio();
+      $('#start').classList.add('hidden');
+      pendingDemo = demo; state = 'entering';
+      trans = { t: 0, fp: rig.position.clone(), fy: player.yaw, fpitch: getPitch() };
+    }
+    function startNow(demo) {
+      $('#start').classList.add('hidden');
+      trans = null; rig.position.set(START.x, 0, START.z); player.yaw = START.yaw;
+      cart.visible = true; ceiling.visible = !inAR; state = 'playing';
+      if (!inXR) setPitch(-.3);
+      if (demo) startAuto(false); else locate(list[0].key);
+    }
+    $('#btnStart').onclick = () => begin(false);
+    $('#btnDemo').onclick = () => begin(true);
+
+    newList(); renderList(); drawStatus();
+    ceiling.visible = false; cart.visible = false;
+    $('#loading').remove();
+
+    /* ============================================================
+       Main loop — runs inside A-Frame's (WebXR-aware) render loop
+       ============================================================ */
+    let hoverCheckT = 0, arStatusT = 0, frameN = 0;
+    function updateNPCs(dt, time) {
+      for (const n of npcs) {
+        const g = n.g, pd = Math.hypot(g.position.x - rig.position.x, g.position.z - rig.position.z);
+        let walking = false;
+        if (n.wait > 0) {
+          n.wait -= dt; g.rotation.y += angDiff(g.rotation.y, n.browse) * Math.min(1, dt * 3);
+          n.arms[0].rotation.x += ((Math.sin(time * 2 + n.phase) > .6 ? -1.2 : 0) - n.arms[0].rotation.x) * Math.min(1, dt * 4);
+        } else if (pd < 1.9 && state === 'playing') {
+          g.rotation.y += angDiff(g.rotation.y, Math.atan2(rig.position.x - g.position.x, rig.position.z - g.position.z)) * Math.min(1, dt * 3);
+        } else {
+          const tgt = n.path[n.i], dx = tgt.x - g.position.x, dz = tgt.y - g.position.z, d = Math.hypot(dx, dz);
+          if (d < .1) { n.i = (n.i + 1) % n.path.length; n.wait = rand(1.2, 3.5); n.browse = g.rotation.y + (Math.random() < .5 ? 1 : -1) * Math.PI / 2; }
+          else {
+            g.rotation.y += angDiff(g.rotation.y, Math.atan2(dx, dz)) * Math.min(1, dt * 5);
+            const s = Math.min(d, .95 * dt); g.position.x += dx / d * s; g.position.z += dz / d * s; walking = true;
+          }
+        }
+        if (walking) { n.phase += dt * 6.5; const s = Math.sin(n.phase); n.legs[0].rotation.x = s * .5; n.legs[1].rotation.x = -s * .5; n.arms[0].rotation.x = -s * .4; n.arms[1].rotation.x = s * .12; g.position.y = Math.abs(Math.cos(n.phase)) * .025; }
+        else { for (const l of n.legs) l.rotation.x *= .85; n.arms[1].rotation.x *= .85; g.position.y *= .8; }
+      }
+      cashiers.forEach((c, i) => {
+        const busy = scanning && i === 0;
+        c.arms[0].rotation.x += ((busy ? -1.1 + Math.sin(time * 9) * .35 : Math.sin(time * 1.3 + i) * .05) - c.arms[0].rotation.x) * Math.min(1, dt * 6);
+        c.arms[1].rotation.x += ((busy ? -.9 : 0) - c.arms[1].rotation.x) * Math.min(1, dt * 6);
+        c.g.rotation.y = -Math.PI / 2 + Math.sin(time * .6 + i * 2) * .15;
+      });
+    }
+    const setHL = (root, on) => root && root.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.emissive && m.emissive.setHex(on ? 0x2f6a1c : 0)); });
+    const _headPos = new THREE.Vector3();
+
+    function loop(dt, time) {
+      if (inXR) { pollXRInput(dt); updateLook(dt); }
+      if (state === 'playing' && !xrPaused && !menu.visible) {
+        if (auto.on) autoUpdate(dt); else manualMove(dt);
+        timeLeft -= dt;
+        $('#timer').textContent = '⏱ ' + fmtTime(timeLeft); $('#timer').classList.toggle('low', timeLeft < 20);
+        /* countdown cues: a warning at 30 s and a tick for each of the last 10 seconds */
+        const sec = Math.ceil(timeLeft);
+        if (!warned30 && sec <= 30 && sec > 10) { warned30 = true; toast('⏰ 30 seconds left!', 'bad'); }
+        if (sec <= 10 && sec > 0 && sec !== lastTickSec) { lastTickSec = sec; sfx('tick'); if (inXR) buzzHand(null, .15, 20); }
+        if (timeLeft <= 0) { timeLeft = 0; finish(true); }
+        else if (!auto.on && inCheckoutZone()) {
+          if (cartItems.length) startScan();
+          else if (time - emptyWarn > 3) { emptyWarn = time; toast('Your cart is empty — grab some items first!', 'bad'); }
+        }
+      } else if (state !== 'intro') player.vel *= .9;
+
+      /* intro fly-around and the descent into the store */
+      if (state === 'intro') {
+        introT += dt * .1; const r = 27, x = Math.sin(introT) * r, z = -2 + Math.cos(introT) * r;
+        rig.position.set(x, 13.4, z); player.yaw = Math.atan2(x, z + 2); setPitch(-.5);
+      } else if (trans) {
+        trans.t += dt / 2.4; const k = ease(Math.min(1, trans.t));
+        rig.position.lerpVectors(trans.fp, new THREE.Vector3(START.x, 0, START.z), k);
+        player.yaw = trans.fy + angDiff(trans.fy, START.yaw) * k;
+        setPitch(trans.fpitch + (-.3 - trans.fpitch) * k); headYawTo(0, k);
+        cart.visible = k > .35;
+        ceiling.visible = rig.position.y + 1.6 < WH - .1;
+        if (trans.t >= 1) {
+          trans = null; state = 'playing'; ceiling.visible = !inAR;
+          toast(pendingDemo ? '🤖 Autopilot is shopping your list…' : '🛒 Grab everything on your list!', 'good');
+          if (pendingDemo) startAuto(false); else locate(list[0].key);
+        }
+      }
+
+      rig.rotation.y = player.yaw;
+      cartKick *= Math.max(0, 1 - dt * 9);
+      cart.position.z = -.78 + cartKick;
+      const moving = Math.abs(player.vel);
+      player.bob += dt * moving * 3.2;
+      if (!inXR) camEl.object3D.position.y = 1.6 + Math.sin(player.bob * 2) * .012 * Math.min(1, moving);
+      cart.position.x = inXR ? 0 : Math.sin(player.bob * 3.1) * .004 * Math.min(1, moving);
+      cart.userData.wheels.forEach(w => w.rotation.x += player.vel * dt / .055);
+
+      /* XR comfort: delayed recenter, blink fade, motion vignette, cheaper shadows */
+      if (inXR) {
+        if (pendingRecenter > 0) {
+          pendingRecenter -= dt;
+          if (pendingRecenter <= 0) { recenterXR(rig.position.x, rig.position.z, player.yaw); if (state === 'done') placeBoardInFront(); }
+        }
+        if (xrFade.v < xrFade.target) xrFade.v = Math.min(xrFade.target, xrFade.v + dt / .15);
+        else if (xrFade.v > xrFade.target) xrFade.v = Math.max(xrFade.target, xrFade.v - dt / .25);
+        if (xrFade.v >= 1 && xrFade.cb) { const f = xrFade.cb; xrFade.cb = null; f(); xrFade.target = 0; }
+        teleporting = !!xrFade.cb;
+        const turnRate = Math.abs(angDiff(lastYawForVig, player.yaw)) / Math.max(dt, 1e-3); lastYawForVig = player.yaw;
+        const want = settings.comfort && !inAR ? clamp(Math.abs(player.vel) / 2.2 + (turnRate < 6 ? turnRate / 1.6 : 0) + Math.hypot(lookVelX, lookVelY) / 2, 0, 1) * .85 : 0;
+        vignette += (want - vignette) * Math.min(1, dt * 6);
+        comfortMat.uniforms.uVig.value = vignette; comfortMat.uniforms.uFade.value = Math.max(xrFade.v, headWallFade * .92);
+        comfortMesh.visible = vignette > .01 || xrFade.v > .002 || headWallFade > .01;
+        renderer.shadowMap.autoUpdate = false;
+        if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true;   // shadows at half rate in the headset
+      }
+
+      updateNPCs(dt, time);
+      runTweens(dt);
+      for (const r of pickables) if (r.userData.restock < 1) { r.userData.restock = Math.min(1, r.userData.restock + dt * 1.2); r.scale.setScalar(Math.max(.001, ease(r.userData.restock))); }
+
+      /* XR pointers follow the controllers every frame */
+      if (inXR) {
+        headCam().getWorldPosition(_headPos);
+        /* if you physically walk your head into a shelf or wall, the view fades out instead of showing its insides */
+        const inside = headInsideObstacle(_headPos);
+        headWallFade += ((inside ? 1 : 0) - headWallFade) * Math.min(1, dt * 10);
+        if (inside && !headWallWarned) { headWallWarned = true; toast('Step back: your head is inside a shelf. Click the right stick to bring the cart to you.', 'bad'); }
+        if (!inside) headWallWarned = false;
+        xrHover = updatePointers(_headPos);
+        showTip3d(state === 'playing' ? xrHover.tipRoot : null, _headPos);
+      }
+
+      /* hover — mouse on desktop, laser pointers in XR */
+      hoverCheckT -= dt;
+      if (hoverCheckT <= 0) {
+        hoverCheckT = .05;
+        const now = new Set(); let label = null;
+        if (inXR) {
+          xrHover.now.forEach(o => now.add(o)); label = xrHover.label;
+        } else if (state === 'playing' && !isCoarse) {
+          const h = raycastPick(); if (h) now.add(h);
+          const tip = $('#tip');
+          const tooFar = h ? Math.hypot(h.position.x - rig.position.x, h.position.z - rig.position.z) > 4.3 : null;
+          if (h !== hovered || tooFar !== hoveredTooFar) {
+            hovered = h; hoveredTooFar = tooFar;
+            if (h) {
+              const c = CATALOG[h.userData.key], onList = list.some(l => l.key === h.userData.key && !l.done);
+              tip.innerHTML = `${c.icon} ${c.name} · ${money(c.price)}<small>${tooFar ? 'too far — push closer' : 'click to add to cart'}${onList ? ' · ✔ on your list' : ''}</small>`;
+              tip.style.opacity = 1; cvs.style.cursor = 'pointer';
+            } else { tip.style.opacity = 0; cvs.style.cursor = 'grab'; }
+          }
+        } else if (hovered) { hovered = null; hoveredTooFar = null; $('#tip').style.opacity = 0; }
+        for (const o of _hl) if (!now.has(o)) { _hl.delete(o); if (o.userData.ui) o.scale.setScalar(uiRestScale(o)); else setHL(o, false); }
+        for (const o of now) if (!_hl.has(o)) { if (o.userData.ui) o.scale.setScalar(o.userData.hoverScale || 1.25); else setHL(o, true); _hl.add(o); }
+        if (label && inXR && label !== vrMsg) { vrMsg = label; vrMsgT = .6; statusT = 0; }
+      }
+
+      /* in-headset status screen + phone AR overlay */
+      vrMsgT -= dt; statusT -= dt; arStatusT -= dt;
+      if (inXR && statusT <= 0) { statusT = .25; drawStatus(); }
+      if (inAR && arStatusT <= 0 && document.body.classList.contains('xr-overlay')) {
+        arStatusT = .25;
+        const found = list.filter(l => l.done).length;
+        $('#arStatus').textContent = `⏱ ${fmtTime(timeLeft)}   ${found}/${list.length} items   ${money(total)} of ${money(budget)}`;
+      }
+
+      if (marker.visible) { marker.position.y = markerBase + Math.sin(time * 4) * .12; mcone.rotation.y += dt * 2; mring.material.opacity = .35 + Math.sin(time * 5) * .25; }
+    }
+    const _hl = new Set();
+
+    AFRAME.registerComponent('market-loop', {
+      tick(t, d) { loop(Math.min((d || 16) / 1000, .05), t / 1000); }
+    });
+    sceneEl.setAttribute('market-loop', '');
+    window.__market = { get state() { return state; }, list: () => list, auto, ci: () => cartItems.length, rig, sceneEl, recenter: () => recenterXR(), settings, iwer: () => iwerDevice, installIWER };
+  </script>
+  <script>
+    setTimeout(() => { const l = document.getElementById('loading'); if (l) l.innerHTML = '⚠️ Could not load A-Frame / three.js.<br><small style="font-weight:600;color:#555">Check your internet connection (libraries load from cdn.jsdelivr.net) and reload.</small>'; }, 15000);
+  </script>
+</body>
+
+</html>
